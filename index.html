@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yuval Trucking - Photobooth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+@page { size: 14in 8.5in landscape; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1a1a1a; padding-bottom: 84px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* ---------- Top bar (screen only) ---------- */
+.controls { padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: #1a1a1a; color: #fff; font-size: 13px; }
+.controls label { display: flex; align-items: center; gap: 6px; }
+.controls select { font: inherit; padding: 7px 9px; border: 0; border-radius: 3px; }
+.controls input[type=color] { width: 40px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; }
+.controls button { font: inherit; background: #fff; color: #1a1a1a; border: 0; border-radius: 3px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+.controls button.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); }
+.controls small { width: 100%; font-size: 12px; opacity: .75; line-height: 1.5; }
+.status { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: rgba(255,255,255,.14); }
+.status.warn { background: #b45309; }
+
+/* ---------- Sheet ---------- */
+.sheet { margin: 16px auto 40px; overflow: hidden; background-color: #fff; background-image: var(--pattern, none); background-size: var(--size, auto); box-shadow: 0 12px 36px rgba(0,0,0,.2); --paper: #fff; --card: #fbfbf8; --ink: #1a1a1a; }
+.band { position: absolute; left: 0; right: 0; top: 0; height: 10px; display: none; }
+.sheet.mode-strips { width: 8.7in; height: 8.5in; display: grid; grid-template-columns: repeat(3, 2.9in); }
+.sheet.mode-instax { width: 14in; height: 8.5in; display: grid; grid-template-columns: repeat(4, 2.83in); grid-template-rows: repeat(2, 3.39in); gap: .3in .32in; justify-content: center; align-content: center; padding: .2in 0; }
+
+/* ---------- Layout A: 3 strips ---------- */
+.strip { position: relative; width: 2.9in; height: 8.5in; overflow: hidden; background: var(--paper); color: var(--ink); outline: 1px dashed #9a958b; outline-offset: -.08in; display: flex; flex-direction: column; padding: .18in .2in .16in; }
+.head { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; }
+.brand { font-size: 16px; font-weight: 900; letter-spacing: .02em; line-height: 1; text-transform: uppercase; }
+.brand small { display: block; font-size: 7px; font-weight: 700; letter-spacing: .24em; margin-top: 4px; opacity: .8; }
+.mark { width: .42in; height: .42in; border: 1px solid currentColor; background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px); opacity: .9; }
+.photos { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: .1in; margin: .14in 0 .12in; }
+.frame { position: relative; flex: 1; min-height: 0; width: 100%; }
+.foot { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; font-size: 7px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+
+/* ---------- Layout B: Instax Square cards (72 x 86 mm) ---------- */
+.card { position: relative; width: 2.83in; height: 3.39in; background: var(--card); color: var(--ink); padding: .195in .195in 0; box-shadow: 0 2px 6px rgba(0,0,0,.18); outline: 1px dashed rgba(0,0,0,.35); outline-offset: .05in; display: flex; flex-direction: column; }
+.img { position: relative; width: 2.44in; height: 2.44in; overflow: hidden; background: #d9d6cf; }
+.cap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; font-family: 'Special Elite', 'Courier New', Courier, monospace; font-size: 13px; line-height: 1.35; letter-spacing: .02em; color: var(--ink); text-align: center; padding: 0 8px; overflow: hidden; word-break: break-word; outline: none; cursor: text; }
+.cap:focus { background: rgba(0,0,0,.03); }
+.cap:empty::before { content: 'Type caption'; color: #a8a398; font-style: italic; }
+
+/* ---------- Photo cell (shared) ---------- */
+.clip { position: absolute; inset: 0; overflow: hidden; background: #d9d6cf; }
+.pic { position: absolute; inset: 0; background-color: #d9d6cf; background-position: center; background-size: cover; background-repeat: no-repeat; display: flex; align-items: center; justify-content: center; font-size: 7px; letter-spacing: .16em; color: #7d786d; transform-origin: center center; transition: transform .15s ease; cursor: pointer; touch-action: none; user-select: none; }
+.pic.filled { font-size: 0; cursor: grab; }
+.pic:not(.filled):hover { background-color: #cdc8bd; }
+.pic.is-selected { outline: 3px solid #2d9cdb; outline-offset: -3px; }
+.pic.drop-hover { box-shadow: inset 0 0 0 4px #2d9cdb; }
+
+/* ---------- Bottom editor bar (screen only) ---------- */
+.toolbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; background: #1a1a1a; color: #fff; font-size: 12px; box-shadow: 0 -4px 16px rgba(0,0,0,.2); }
+.toolbar .tb-title { font-weight: 700; min-width: 220px; }
+.toolbar .tb-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar.off .tb-group { opacity: .35; pointer-events: none; }
+.toolbar button { font: inherit; background: #fff; color: #1a1a1a; border: 0; border-radius: 3px; padding: 6px 10px; font-weight: 700; cursor: pointer; }
+.toolbar button.danger { background: #ffb4a8; }
+.toolbar label { display: flex; align-items: center; gap: 4px; }
+.toolbar input[type=color] { width: 30px; height: 24px; border: 0; padding: 0; background: none; cursor: pointer; }
+.toolbar input[type=range] { width: 90px; }
+
+/* ---------- Toast ---------- */
+.toast { position: fixed; top: 16px; left: 50%; transform: translate(-50%, -12px); background: #fff; color: #1a1a1a; padding: 10px 16px; border-radius: 4px; font-size: 13px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,.25); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 20; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+[hidden] { display: none !important; }
+.nav { display: flex; background: #111; position: sticky; top: 0; z-index: 30; }
+.tab { font: inherit; font-weight: 700; background: transparent; color: #aaa; border: 0; padding: 12px 18px; cursor: pointer; }
+.tab.active { color: #fff; box-shadow: inset 0 -3px 0 #f5a623; }
+.controls .memInput { font: inherit; padding: 8px 9px; border: 0; border-radius: 3px; width: 170px; }
+#pageHistory { min-height: 100vh; padding: 20px 24px 60px; background: #e7e4dd; }
+.hist-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+.hist-head h1 { margin: 0; font-size: 26px; }
+.hist-head p { margin: 4px 0 0; font-size: 13px; color: #555; }
+.hist-actions { display: flex; gap: 8px; }
+.hist-actions button, .mem-btns button { font: inherit; font-size: 13px; font-weight: 700; background: #1a1a1a; color: #fff; border: 1px solid #1a1a1a; border-radius: 3px; padding: 8px 14px; cursor: pointer; }
+.hist-actions button.ghost, .mem-btns button.ghost { background: transparent; color: #1a1a1a; }
+.hint { font-size: 12px; color: #555; margin: 10px 0 16px; }
+.mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.mem { background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+.mem.trashed { opacity: .75; }
+.mem-meta { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.mem-title { font: 700 16px Arial, sans-serif; border: 0; border-bottom: 1px solid #ddd; padding: 4px 0; outline: none; width: 100%; }
+.mem-sub { font-size: 12px; color: #666; }
+.mem-note { font: 13px/1.4 Arial, sans-serif; border: 1px solid #e3e0d9; padding: 8px; min-height: 56px; resize: vertical; }
+.mem-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.empty { color: #555; font-size: 14px; }
+#trashWrap { margin-top: 36px; }
+#trashWrap h2 { font-size: 18px; margin: 0; }
+
+/* thumbnails of saved sheets */
+.thumb { padding: 10px; background-repeat: repeat; }
+.t-strips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 240px; }
+.t-strips .tcell { display: flex; flex-direction: column; min-height: 0; }
+.t-strips .tphoto { flex: 1; min-height: 0; background-color: #d9d6cf; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.t-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.t-cards .tcell { padding: 4px 4px 2px; }
+.t-cards .tphoto { aspect-ratio: 1; background-color: #d9d6cf; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.tcap { font-family: 'Special Elite', 'Courier New', monospace; font-size: 8px; text-align: center; min-height: 14px; margin-top: 2px; color: #222; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+@media print {
+  .controls, .toolbar, .toast, .nav, #pageHistory { display: none !important; }
+  body { background: #fff; padding-bottom: 0; }
+  .sheet { margin: 0 auto; box-shadow: none; }
+  .pic.is-selected { outline: none; }
+  .cap:empty::before { content: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <button id="navSheet" class="tab active" type="button">Sheet Editor</button>
+  <button id="navHistory" class="tab" type="button">History (0)</button>
+</nav>
+
+<section id="pageSheet">
+<div class="controls">
+  <label>Layout
+    <select id="layoutSelect">
+      <option value="instax">Instax Square Cards (8)</option>
+      <option value="strips">3 Strips (12 photos)</option>
+    </select>
+  </label>
+  <label>Theme
+    <select id="themeSelect">
+      <option value="classic">Classic</option>
+      <option value="mechanic">Mechanic</option>
+      <option value="technician">Technician</option>
+      <option value="driver">Driver</option>
+      <option value="operator">Operator</option>
+    </select>
+  </label>
+  <label>Filter
+    <select id="filterSelect">
+      <option value="none">Original</option>
+      <option value="bw">Black &amp; White</option>
+      <option value="sepia">Vintage (Sepia)</option>
+      <option value="warm">Warm</option>
+      <option value="cool">Cool</option>
+      <option value="vivid">Vivid</option>
+      <option value="fade">Soft Fade</option>
+      <option value="drama">High Contrast</option>
+    </select>
+  </label>
+  <label>Background <input type="color" id="bgColor" value="#ffffff"></label>
+  <button id="addPhotos" type="button">Add photos</button>
+  <button id="clearAll" type="button" class="ghost">Clear all photos</button>
+  <input id="memTitle" class="memInput" type="text" placeholder="Name this memory">
+  <button id="saveMem" type="button">Save to history</button>
+  <button id="printBtn" type="button">Print</button>
+  <span id="status" class="status"></span>
+  <small>Click an empty frame or drop image files onto it to add a photo. Click a photo to edit it below (zoom, rotate, remove background, card color, strength). Drag a photo to move the crop, double-click to re-center. Arrow keys nudge the selected photo, +/- zoom, R rotates, Delete clears, Esc deselects. Click the caption under a card to type its own text. Print on legal paper in landscape at 100% scale, no margins, background graphics on. Cut along the dashed lines.</small>
+</div>
+
+<input type="file" id="pickOne" accept="image/*" style="display:none">
+<input type="file" id="pickMany" accept="image/*" multiple style="display:none">
+
+<div class="sheet mode-instax" id="sheet"></div>
+
+<div class="toolbar off" id="toolbar">
+  <div class="tb-title" id="tbTitle"></div>
+  <div class="tb-group">
+    <button type="button" data-act="zoomOut">−</button>
+    <button type="button" data-act="zoomIn">+</button>
+    <button type="button" data-act="zoomReset">Reset zoom</button>
+    <button type="button" data-act="rotate">↻ Rotate</button>
+  </div>
+  <div class="tb-group">
+    <label><input type="checkbox" id="tbRemove"> Remove BG</label>
+    <label>Card <input type="color" id="tbCard" value="#ffffff"></label>
+    <label>Strength <input type="range" id="tbTol" min="0" max="100" value="40"></label>
+  </div>
+  <div class="tb-group">
+    <button type="button" data-act="replace">Replace</button>
+    <button type="button" data-act="clear" class="danger">Clear</button>
+  </div>
+</div>
+
+</section>
+
+<section id="pageHistory" hidden>
+  <div class="hist-head">
+    <div>
+      <h1>Memories</h1>
+      <p id="histCount"></p>
+    </div>
+    <div class="hist-actions">
+      <button id="importMem" type="button" class="ghost">Import backup</button>
+      <button id="exportMem" type="button">Download backup</button>
+    </div>
+  </div>
+  <p class="hint">Saved memories stay on this page while it is open. Download a backup to keep them safe, then import it next time you open the editor.</p>
+  <div id="memGrid" class="mem-grid"></div>
+  <div id="trashWrap" hidden>
+    <h2>Trash</h2>
+    <p class="hint">Trashed memories are not deleted. You can restore them anytime.</p>
+    <div id="trashGrid" class="mem-grid"></div>
+  </div>
+</section>
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SLOTS = 12;                 // 12 separate photo slots: strips use all 12, cards use the first 8
+const CARDS = 8, STRIPS = 3, PER_STRIP = 4;
+const photos = {}, proc = {};     // original photo data URLs / background-removed PNGs
+const zoom = {}, pos = {}, removeOn = {}, cardBg = {}, tolv = {};
+for (let s = 0; s < SLOTS; s++) {
+  zoom[s] = 1; pos[s] = { x: 50, y: 50 }; removeOn[s] = false; cardBg[s] = '#ffffff'; tolv[s] = 40;
+}
+const captions = Array(CARDS).fill('');
+const THEMES = {
+  classic: { paper: '#ffffff', card: '#fbfbf8', ink: '#1a1a1a', pattern: 'none', size: 'auto', sheet: '#ffffff',
+    brand: 'Yuval<br>Trucking', tag: 'Not Lost, Just Hauling', foot: 'Yuval Trucking', band: '' },
+  mechanic: { paper: '#262b30', card: '#2c3238', ink: '#f2f2f2', sheet: '#1d2125',
+    pattern: 'repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 10px, transparent 10px 20px)', size: 'auto',
+    brand: 'Mechanic', tag: 'Keep It Running', foot: 'Yuval Trucking · Service Crew',
+    band: 'linear-gradient(90deg, #f5a623 0 50%, #3a4046 50% 100%)' },
+  technician: { paper: '#f5f9fc', card: '#ffffff', ink: '#0f3d5e', sheet: '#e8f2f9',
+    pattern: 'linear-gradient(rgba(45,156,219,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(45,156,219,.16) 1px, transparent 1px)', size: '16px 16px',
+    brand: 'Technician', tag: 'Precision Work', foot: 'Yuval Trucking · Technicians', band: '#2d9cdb' },
+  driver: { paper: '#ffffff', card: '#ffffff', ink: '#111111', sheet: '#f1f1f1',
+    pattern: 'repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, transparent 2px 24px)', size: 'auto',
+    brand: 'Driver', tag: 'On the Road', foot: 'Yuval Trucking · Drivers', band: '#e63946' },
+  operator: { paper: '#fffdf5', card: '#fffdf5', ink: '#1a1a1a', sheet: '#fff8dc',
+    pattern: 'repeating-linear-gradient(-45deg, rgba(242,183,5,.12) 0 12px, transparent 12px 24px)', size: 'auto',
+    brand: 'Operator', tag: 'Heavy Equipment Crew', foot: 'Yuval Trucking · Operators',
+    band: 'repeating-linear-gradient(-45deg, #f2b705 0 14px, #1a1a1a 14px 28px)' }
+};
+function currentTheme() { return THEMES[$('themeSelect').value]; }
+function applyThemeVars() {
+  const t = currentTheme();
+  sheet.style.setProperty('--paper', t.paper);
+  sheet.style.setProperty('--card', t.card);
+  sheet.style.setProperty('--ink', t.ink);
+  sheet.style.setProperty('--pattern', t.pattern);
+  sheet.style.setProperty('--size', t.size);
+}   // one independent caption per card
+const FILTERS = {
+  none: '', bw: 'grayscale(1) contrast(1.05)', sepia: 'sepia(.7) contrast(1.05)',
+  warm: 'sepia(.25) saturate(1.3) brightness(1.05)', cool: 'saturate(.85) contrast(1.05) brightness(1.04) hue-rotate(10deg)',
+  vivid: 'saturate(1.6) contrast(1.1)', fade: 'contrast(.85) brightness(1.1) saturate(.8)', drama: 'contrast(1.35) saturate(1.1) brightness(.95)'
+};
+const $ = id => document.getElementById(id);
+const sheet = $('sheet');
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+let selected = null;              // slot currently being edited
+let pickTarget = null;            // slot the single-file picker should fill
+let drag = null;
+
+/* ---------- Helpers ---------- */
+function layout() { return $('layoutSelect').value; }
+function activeSlots() { return Array.from({ length: layout() === 'strips' ? SLOTS : CARDS }, (_, i) => i); }
+function slotName(s) {
+  return layout() === 'strips' ? `Strip ${Math.floor(s / PER_STRIP) + 1}, Photo ${(s % PER_STRIP) + 1}` : `Card ${s + 1}`;
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function readFile(file, cb) {
+  const r = new FileReader(); r.onload = () => cb(r.result); r.readAsDataURL(file);
+}
+
+/* ---------- Build the current layout ---------- */
+function picHTML(slot) { return `<div class="pic" data-slot="${slot}">PHOTO ${slot + 1}</div>`; }
+
+function render() {
+  const mode = layout();
+  sheet.className = 'sheet ' + (mode === 'strips' ? 'mode-strips' : 'mode-instax');
+  sheet.innerHTML = '';
+  applyThemeVars();
+  const t = currentTheme();
+  const bandStyle = t.band ? `background:${t.band};display:block` : 'display:none';
+  if (mode === 'strips') {
+    for (let c = 0; c < STRIPS; c++) {
+      const s = document.createElement('div');
+      s.className = 'strip';
+      const frames = [0, 1, 2, 3].map(i => `<div class="frame"><div class="clip">${picHTML(c * PER_STRIP + i)}</div></div>`).join('');
+      s.innerHTML = `
+        <div class="band" style="${bandStyle}"></div>
+        <div class="head"><div class="brand">${t.brand}<small>${t.tag}</small></div><div class="mark"></div></div>
+        <div class="photos">${frames}</div>
+        <div class="foot"><span>${t.foot}</span><span>No. 03</span></div>`;
+      sheet.appendChild(s);
+    }
+  } else {
+    for (let c = 0; c < CARDS; c++) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="band" style="${bandStyle}"></div><div class="img">${picHTML(c)}</div><div class="cap" contenteditable="true" spellcheck="false" data-cap="${c}"></div>`;
+      card.querySelector('.cap').textContent = captions[c];
+      sheet.appendChild(card);
+    }
+  }
+  if (selected !== null && !activeSlots().includes(selected)) selected = null;
+  for (let s = 0; s < SLOTS; s++) applySlot(s);
+  applyBg();
+  markSelected();
+  updateStatus();
+}
+
+/* ---------- Show the right image, zoom, crop, filter and card background ---------- */
+function applySlot(slot) {
+  const url = (removeOn[slot] && proc[slot]) ? proc[slot] : photos[slot];
+  document.querySelectorAll(`.pic[data-slot="${slot}"]`).forEach(pic => {
+    if (url) {
+      pic.style.backgroundImage = `url("${url}")`;
+      pic.classList.add('filled');
+    } else {
+      pic.style.backgroundImage = '';
+      pic.classList.remove('filled');
+    }
+    pic.style.transform = `scale(${zoom[slot]})`;
+    pic.style.backgroundPosition = `${pos[slot].x}% ${pos[slot].y}%`;
+    pic.style.filter = FILTERS[$('filterSelect').value];
+    if (pic.parentElement) pic.parentElement.style.background = cardBg[slot];
+  });
+}
+
+function applyBg() { sheet.style.backgroundColor = $('bgColor').value; }
+
+function setPhoto(slot, dataUrl) {
+  photos[slot] = dataUrl;
+  proc[slot] = null;
+  if (removeOn[slot]) processSlot(slot); else applySlot(slot);
+  updateStatus();
+  updateToolbar();
+}
+
+function clearSlot(slot) {
+  photos[slot] = null; proc[slot] = null;
+  zoom[slot] = 1; pos[slot] = { x: 50, y: 50 }; removeOn[slot] = false;
+  applySlot(slot);
+  updateStatus();
+  updateToolbar();
+}
+
+/* ---------- Adding photos: each file goes to its own slot ---------- */
+function addFiles(fileList, preferred = null) {
+  const imgs = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+  if (!imgs.length) return toast('No image files found');
+  const empties = activeSlots().filter(s => !photos[s]);
+  // preferred slot (clicked/dropped/replaced) goes first; the rest fill the next empty slots in order
+  const targets = preferred !== null ? [preferred, ...empties.filter(s => s !== preferred)] : empties;
+  if (!targets.length) return toast('All slots are full. Clear a photo first, or click one to replace it.');
+  const n = Math.min(imgs.length, targets.length);
+  imgs.slice(0, n).forEach((f, i) => readFile(f, d => setPhoto(targets[i], d)));
+  if (imgs.length > n) toast(`Only ${n} photo(s) fit. The rest were skipped.`);
+  else toast(n === 1 ? 'Photo added' : `${n} photos added`);
+}
+
+/* ---------- Background removal (plain backgrounds) ---------- */
+function removeBackground(src, strength, done) {
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h);
+    const d = data.data;
+    const R = [], G = [], B = [];
+    const take = (x, y) => { const i = (y * w + x) * 4; R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); };
+    for (let x = 0; x < w; x++) { take(x, 0); take(x, h - 1); }
+    for (let y = 0; y < h; y++) { take(0, y); take(w - 1, y); }
+    const median = a => { a.sort((p, q) => p - q); return a[Math.floor(a.length / 2)]; };
+    const br = median(R), bg = median(G), bb = median(B);
+    const limit = strength * 2.2;
+    const seen = new Uint8Array(w * h);
+    const stack = [];
+    const consider = (x, y) => {
+      const k = y * w + x;
+      if (seen[k]) return;
+      const i = k * 4;
+      if (Math.hypot(d[i] - br, d[i + 1] - bg, d[i + 2] - bb) <= limit) { seen[k] = 1; stack.push(k); }
+    };
+    for (let x = 0; x < w; x++) { consider(x, 0); consider(x, h - 1); }
+    for (let y = 0; y < h; y++) { consider(0, y); consider(w - 1, y); }
+    while (stack.length) {
+      const k = stack.pop();
+      const x = k % w, y = (k - x) / w;
+      d[k * 4 + 3] = 0;
+      if (x > 0) consider(x - 1, y);
+      if (x < w - 1) consider(x + 1, y);
+      if (y > 0) consider(x, y - 1);
+      if (y < h - 1) consider(x, y + 1);
+    }
+    ctx.putImageData(data, 0, 0);
+    done(canvas.toDataURL('image/png'));
+  };
+  img.src = src;
+}
+function processSlot(slot) {
+  removeBackground(photos[slot], tolv[slot], out => { proc[slot] = out; applySlot(slot); });
+}
+
+/* ---------- Rotate 90° clockwise (rewrites the photo itself so it fills the frame) ---------- */
+function rotateSlot(slot) {
+  if (!photos[slot]) return toast('Add a photo first');
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.height; canvas.height = img.width;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width, 0);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(img, 0, 0);
+    photos[slot] = canvas.toDataURL('image/png');
+    proc[slot] = null;
+    if (removeOn[slot]) processSlot(slot); else applySlot(slot);
+    toast('Rotated');
+  };
+  img.src = photos[slot];
+}
+
+/* ---------- Selection and the bottom editor bar ---------- */
+function select(slot) { selected = slot; markSelected(); }
+
+function markSelected() {
+  document.querySelectorAll('.pic.is-selected').forEach(p => p.classList.remove('is-selected'));
+  if (selected !== null) document.querySelectorAll(`.pic[data-slot="${selected}"]`).forEach(p => p.classList.add('is-selected'));
+  updateToolbar();
+}
+
+function updateToolbar() {
+  const on = selected !== null;
+  $('toolbar').classList.toggle('off', !on);
+  if (on) {
+    $('tbTitle').textContent = `Editing ${slotName(selected)}${photos[selected] ? '' : ' (empty)'}`;
+    $('tbRemove').checked = removeOn[selected];
+    $('tbCard').value = cardBg[selected];
+    $('tbTol').value = tolv[selected];
+  } else {
+    $('tbTitle').textContent = 'Click a photo to edit it';
+  }
+}
+
+function zoomBy(slot, d) { zoom[slot] = clamp(+(zoom[slot] + d).toFixed(2), 1, 3); applySlot(slot); }
+function resetView(slot) { zoom[slot] = 1; pos[slot] = { x: 50, y: 50 }; applySlot(slot); }
+function askClear(slot) { if (photos[slot] && confirm('Clear this photo?')) clearSlot(slot); }
+
+const ACT = {
+  zoomIn: s => zoomBy(s, 0.25),
+  zoomOut: s => zoomBy(s, -0.25),
+  zoomReset: s => resetView(s),
+  rotate: s => rotateSlot(s),
+  replace: s => { pickTarget = s; $('pickOne').click(); },
+  clear: s => askClear(s)
+};
+document.querySelectorAll('#toolbar [data-act]').forEach(b =>
+  b.addEventListener('click', () => { if (selected !== null) ACT[b.dataset.act](selected); }));
+$('tbRemove').addEventListener('change', e => {
+  const s = selected; if (s === null) return;
+  removeOn[s] = e.target.checked;
+  if (removeOn[s] && photos[s] && !proc[s]) processSlot(s); else applySlot(s);
+});
+$('tbCard').addEventListener('input', e => { if (selected !== null) { cardBg[selected] = e.target.value; applySlot(selected); } });
+$('tbTol').addEventListener('change', e => {
+  const s = selected; if (s === null) return;
+  tolv[s] = +e.target.value; proc[s] = null;
+  if (removeOn[s] && photos[s]) processSlot(s);
+});
+
+/* ---------- Status line ---------- */
+function updateStatus() {
+  const act = activeSlots();
+  const filled = act.filter(s => photos[s]).length;
+  let text = `Photos ${filled}/${act.length}`;
+  if (layout() === 'instax') text += ` · Captions ${captions.filter(c => c.trim()).length}/${CARDS}`;
+  const el = $('status');
+  el.textContent = text;
+  el.classList.toggle('warn', filled < act.length);
+}
+
+/* ---------- Upload: buttons, file picker, and drag and drop ---------- */
+$('addPhotos').addEventListener('click', () => { pickTarget = null; $('pickMany').click(); });
+$('pickMany').addEventListener('change', e => { addFiles(e.target.files, null); e.target.value = ''; });
+$('pickOne').addEventListener('change', e => { addFiles(e.target.files, pickTarget); e.target.value = ''; });
+
+sheet.addEventListener('dragover', e => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+  e.preventDefault();
+  document.querySelectorAll('.drop-hover').forEach(p => p.classList.remove('drop-hover'));
+  const pic = e.target.closest && e.target.closest('.pic');
+  if (pic) pic.classList.add('drop-hover');
+});
+sheet.addEventListener('dragleave', e => {
+  const pic = e.target.closest && e.target.closest('.pic');
+  if (pic) pic.classList.remove('drop-hover');
+});
+sheet.addEventListener('drop', e => {
+  e.preventDefault();
+  document.querySelectorAll('.drop-hover').forEach(p => p.classList.remove('drop-hover'));
+  const pic = e.target.closest('.pic');
+  addFiles(e.dataTransfer.files, pic ? +pic.dataset.slot : null);
+});
+// stop the browser from opening a dropped image when it misses the sheet
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { if (!sheet.contains(e.target)) e.preventDefault(); });
+
+/* ---------- Click on the sheet: add to empty frame, select filled photo, deselect on blank space ---------- */
+sheet.addEventListener('click', e => {
+  const pic = e.target.closest('.pic');
+  if (pic) {
+    const slot = +pic.dataset.slot;
+    select(slot);
+    if (!photos[slot]) { pickTarget = slot; $('pickOne').click(); }
+    return;
+  }
+  if (!e.target.closest('.cap')) select(null);
+});
+
+/* ---------- Drag to crop, double-click to re-center ---------- */
+sheet.addEventListener('pointerdown', e => {
+  const pic = e.target.closest('.pic.filled');
+  if (!pic) return;
+  const r = pic.getBoundingClientRect();
+  drag = { slot: +pic.dataset.slot, x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+  pic.setPointerCapture(e.pointerId);
+});
+sheet.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  const p = pos[drag.slot];
+  p.x = clamp(p.x - (dx / drag.w) * 100, 0, 100);
+  p.y = clamp(p.y - (dy / drag.h) * 100, 0, 100);
+  drag.x = e.clientX; drag.y = e.clientY;
+  applySlot(drag.slot);
+});
+['pointerup', 'pointercancel'].forEach(t => sheet.addEventListener(t, () => { drag = null; }));
+sheet.addEventListener('dblclick', e => {
+  const pic = e.target.closest('.pic');
+  if (!pic) return;
+  resetView(+pic.dataset.slot);
+});
+
+/* ---------- Captions: one per card, typed right on the card ---------- */
+sheet.addEventListener('input', e => {
+  const cap = e.target.closest('.cap');
+  if (!cap) return;
+  captions[+cap.dataset.cap] = cap.textContent;
+  updateStatus();
+});
+sheet.addEventListener('keydown', e => {
+  if (e.target.closest('.cap') && e.key === 'Enter') e.preventDefault();
+});
+sheet.addEventListener('paste', e => {
+  if (!e.target.closest('.cap')) return;
+  e.preventDefault();
+  const text = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s+/g, ' ');
+  document.execCommand('insertText', false, text);
+});
+
+/* ---------- Keyboard shortcuts for the selected photo ---------- */
+document.addEventListener('keydown', e => {
+  if (selected === null) return;
+  const t = e.target;
+  if ((t.closest && t.closest('[contenteditable]')) || /INPUT|SELECT|TEXTAREA/.test(t.tagName)) return;
+  const s = selected;
+  const nudge = (dx, dy) => { pos[s] = { x: clamp(pos[s].x - dx * 2, 0, 100), y: clamp(pos[s].y - dy * 2, 0, 100) }; applySlot(s); };
+  switch (e.key) {
+    case 'Escape': select(null); break;
+    case '+': case '=': zoomBy(s, 0.25); break;
+    case '-': zoomBy(s, -0.25); break;
+    case '0': resetView(s); break;
+    case 'r': case 'R': rotateSlot(s); break;
+    case 'Delete': askClear(s); break;
+    case 'ArrowLeft': nudge(-1, 0); break;
+    case 'ArrowRight': nudge(1, 0); break;
+    case 'ArrowUp': nudge(0, -1); break;
+    case 'ArrowDown': nudge(0, 1); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+
+/* ---------- Top bar ---------- */
+$('layoutSelect').addEventListener('change', render);
+$('themeSelect').addEventListener('change', () => { $('bgColor').value = currentTheme().sheet; render(); });
+$('filterSelect').addEventListener('change', () => { for (let s = 0; s < SLOTS; s++) applySlot(s); });
+$('bgColor').addEventListener('input', applyBg);
+$('clearAll').addEventListener('click', () => {
+  if (!confirm('Clear all photos on the sheet? Captions will stay.')) return;
+  for (let s = 0; s < SLOTS; s++) clearSlot(s);
+  toast('All photos cleared');
+});
+$('printBtn').addEventListener('click', () => {
+  const missing = activeSlots().filter(s => !photos[s]).length;
+  if (missing && !confirm(`${missing} photo slot(s) are still empty. Print anyway?`)) return;
+  select(null);
+  window.print();
+});
+
+/* ---------- Pages and saved memories ---------- */
+const memories = [];   // { id, title, note, createdAt, deleted, state }
+const THEME_NAMES = { classic: 'Classic', mechanic: 'Mechanic', technician: 'Technician', driver: 'Driver', operator: 'Operator' };
+function showPage(name) {
+  $('pageSheet').hidden = name !== 'sheet';
+  $('pageHistory').hidden = name !== 'history';
+  $('navSheet').classList.toggle('active', name === 'sheet');
+  $('navHistory').classList.toggle('active', name === 'history');
+  if (name === 'history') renderHistory();
+  window.scrollTo(0, 0);
+}
+$('navSheet').addEventListener('click', () => showPage('sheet'));
+$('navHistory').addEventListener('click', () => showPage('history'));
+
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function makeEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function fmtDate(ts) { return new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); }
+function countPhotos(st) {
+  const n = st.layout === 'strips' ? SLOTS : CARDS;
+  let c = 0; for (let s = 0; s < n; s++) if (st.photos[s]) c++;
+  return c;
+}
+function updateNav() { $('navHistory').textContent = `History (${memories.filter(m => !m.deleted).length})`; }
+
+function snapshot() {
+  return {
+    layout: layout(), theme: $('themeSelect').value, filter: $('filterSelect').value, bg: $('bgColor').value,
+    captions: [...captions], photos: { ...photos }, proc: { ...proc }, zoom: { ...zoom },
+    pos: JSON.parse(JSON.stringify(pos)), removeOn: { ...removeOn }, cardBg: { ...cardBg }, tolv: { ...tolv }
+  };
+}
+function restore(st) {
+  $('layoutSelect').value = st.layout;
+  $('themeSelect').value = st.theme;
+  $('filterSelect').value = st.filter;
+  $('bgColor').value = st.bg;
+  captions.splice(0, captions.length, ...st.captions);
+  for (let s = 0; s < SLOTS; s++) {
+    photos[s] = st.photos[s] || null;
+    proc[s] = st.proc[s] || null;
+    zoom[s] = st.zoom[s] ?? 1;
+    pos[s] = st.pos[s] ? { ...st.pos[s] } : { x: 50, y: 50 };
+    removeOn[s] = !!st.removeOn[s];
+    cardBg[s] = st.cardBg[s] || '#ffffff';
+    tolv[s] = st.tolv[s] ?? 40;
+  }
+  selected = null;
+  render();
+  for (let s = 0; s < SLOTS; s++) if (removeOn[s] && photos[s] && !proc[s]) processSlot(s);
+  showPage('sheet');
+}
+
+function saveMemory() {
+  const title = $('memTitle').value.trim() || `Sheet ${new Date().toLocaleDateString()}`;
+  memories.unshift({ id: newId(), title, note: '', createdAt: Date.now(), deleted: false, state: snapshot() });
+  $('memTitle').value = '';
+  updateNav();
+  toast('Saved to history');
+}
+$('saveMem').addEventListener('click', saveMemory);
+
+function thumbFor(st) {
+  const isStrips = st.layout === 'strips';
+  const t = THEMES[st.theme] || THEMES.classic;
+  const thumb = makeEl('div', 'thumb ' + (isStrips ? 't-strips' : 't-cards'));
+  thumb.style.backgroundColor = st.bg;
+  thumb.style.backgroundImage = t.pattern;
+  thumb.style.backgroundSize = t.size;
+  const n = isStrips ? SLOTS : CARDS;
+  for (let s = 0; s < n; s++) {
+    const cell = makeEl('div', 'tcell');
+    const ph = makeEl('div', 'tphoto');
+    const url = (st.removeOn[s] && st.proc[s]) ? st.proc[s] : st.photos[s];
+    if (url) ph.style.backgroundImage = `url("${url}")`;
+    ph.style.backgroundColor = st.cardBg[s] || '#ffffff';
+    cell.appendChild(ph);
+    if (!isStrips) {
+      cell.style.background = t.card;
+      cell.appendChild(makeEl('div', 'tcap', st.captions[s] || ''));
+    }
+    thumb.appendChild(cell);
+  }
+  return thumb;
+}
+
+function memCard(m) {
+  const card = makeEl('article', 'mem');
+  card.appendChild(thumbFor(m.state));
+  const meta = makeEl('div', 'mem-meta');
+  const title = makeEl('input', 'mem-title');
+  title.value = m.title;
+  title.addEventListener('input', () => { m.title = title.value; });
+  const info = makeEl('div', 'mem-sub',
+    `${fmtDate(m.createdAt)} · ${m.state.layout === 'strips' ? '3 Strips' : 'Instax Cards'} · ${THEME_NAMES[m.state.theme] || m.state.theme} · ${countPhotos(m.state)} photos`);
+  const note = makeEl('textarea', 'mem-note');
+  note.placeholder = 'Write a memory...';
+  note.value = m.note;
+  note.addEventListener('input', () => { m.note = note.value; });
+  const btns = makeEl('div', 'mem-btns');
+  const open = makeEl('button', '', 'Open in editor');
+  open.addEventListener('click', () => { restore(m.state); toast(`Opened "${m.title}"`); });
+  const del = makeEl('button', 'ghost', 'Move to trash');
+  del.addEventListener('click', () => { m.deleted = true; renderHistory(); toast('Moved to trash. You can restore it anytime.'); });
+  btns.append(open, del);
+  meta.append(title, info, note, btns);
+  card.appendChild(meta);
+  return card;
+}
+
+function trashCard(m) {
+  const card = makeEl('article', 'mem trashed');
+  card.appendChild(thumbFor(m.state));
+  const meta = makeEl('div', 'mem-meta');
+  meta.append(makeEl('div', 'mem-title', m.title), makeEl('div', 'mem-sub', `${fmtDate(m.createdAt)} · In trash`));
+  const btns = makeEl('div', 'mem-btns');
+  const restoreBtn = makeEl('button', '', 'Restore');
+  restoreBtn.addEventListener('click', () => { m.deleted = false; renderHistory(); toast('Restored'); });
+  btns.appendChild(restoreBtn);
+  meta.appendChild(btns);
+  card.appendChild(meta);
+  return card;
+}
+
+function renderHistory() {
+  const live = memories.filter(m => !m.deleted), gone = memories.filter(m => m.deleted);
+  updateNav();
+  $('histCount').textContent = `${live.length} saved${gone.length ? ` · ${gone.length} in trash` : ''}`;
+  const grid = $('memGrid');
+  grid.innerHTML = '';
+  if (!live.length) grid.appendChild(makeEl('p', 'empty', 'No saved memories yet. Make a sheet in the editor, then click "Save to history".'));
+  live.forEach(m => grid.appendChild(memCard(m)));
+  const tr = $('trashGrid');
+  tr.innerHTML = '';
+  $('trashWrap').hidden = gone.length === 0;
+  gone.forEach(m => tr.appendChild(trashCard(m)));
+}
+
+/* ---------- Backup: download and import (memories live in this page while it is open) ---------- */
+$('exportMem').addEventListener('click', () => {
+  if (!memories.length) return toast('Nothing to download yet');
+  const data = { app: 'yuval-photobooth', version: 1, exportedAt: new Date().toISOString(), items: memories };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `photobooth-memories-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Backup downloaded');
+});
+$('importMem').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      const items = Array.isArray(data.items) ? data.items : [];
+      let added = 0;
+      items.forEach(it => {
+        if (it && it.state && it.id && !memories.some(m => m.id === it.id)) { memories.push(it); added++; }
+      });
+      renderHistory();
+      toast(`${added} memor${added === 1 ? 'y' : 'ies'} imported`);
+    } catch (err) {
+      toast('Could not read that file');
+    }
+  };
+  r.readAsText(f);
+});
+
+render();
+</script>
+</body>
+</html>
