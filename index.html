@@ -111,6 +111,13 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 
 @media print {
   .controls, .toolbar, .toast, .nav, #pageHistory { display: none !important; }
+  body.print-preview > *:not(#previewModal) { display: none !important; }
+  body.print-preview #previewModal { position: absolute; inset: 0; background: #fff; padding: 0; display: block; }
+  body.print-preview .modal-card { box-shadow: none; max-height: none; width: auto; border-radius: 0; overflow: visible; animation: none; }
+  body.print-preview .modal-head, body.print-preview .modal-actions { display: none !important; }
+  body.print-preview .modal-stage { padding: 0; background: #fff; overflow: visible; min-height: 0; display: block; }
+  body.print-preview .pv-wrap { width: auto !important; height: auto !important; }
+  body.print-preview .pv-wrap .sheet { position: relative; transform: none !important; box-shadow: none; }
   body { background: #fff; padding-bottom: 0; }
   .sheet { margin: 0 auto; box-shadow: none; }
   .pic.is-selected { outline: none; }
@@ -145,6 +152,23 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .sheet.saving-out { opacity: 0; transform: scale(.96) translateY(12px); filter: blur(2px); }
 .sheet.saving-in { animation: sheetIn .6s ease; }
 @keyframes sheetIn { 0% { opacity: 0; transform: scale(1.03); } 100% { opacity: 1; transform: none; } }
+.thumb.clickable { cursor: zoom-in; }
+.thumb.clickable:hover { background-color: #f3f1ec; }
+.modal { position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 24px; animation: fadeIn .2s ease; }
+.modal[hidden] { display: none; }
+.modal-card { background: #fff; border-radius: 8px; width: min(1040px, 100%); max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0,0,0,.4); overflow: hidden; animation: popIn .28s ease; }
+.modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #eee; }
+.modal-head h3 { margin: 0; font-size: 18px; }
+.modal-head p { margin: 4px 0 0; font-size: 12px; color: #666; }
+.modal-stage { flex: 1; min-height: 200px; overflow: auto; padding: 20px; background: #e7e4dd; display: flex; justify-content: center; align-items: flex-start; }
+.pv-wrap { position: relative; flex: 0 0 auto; }
+.pv-wrap .sheet { position: absolute; left: 0; top: 0; margin: 0; transform-origin: top left; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 14px 20px; border-top: 1px solid #eee; }
+.modal-actions button { font: inherit; font-weight: 700; padding: 9px 16px; border: 1px solid #1a1a1a; background: #1a1a1a; color: #fff; border-radius: 3px; cursor: pointer; }
+.modal-actions button.ghost, .modal-head button.ghost { background: #fff; color: #1a1a1a; }
+.modal-head button.ghost { border: 1px solid #1a1a1a; font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 3px; cursor: pointer; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 .navauth #authWho { color: #fff; background: #2e7d32; padding: 6px 10px; border-radius: 3px; font-weight: 700; }
 .navauth button.ghost { color: #fff; border-color: #fff; }
 .conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
@@ -294,6 +318,23 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
   </div>
 </section>
 <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+
+<div id="previewModal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h3 id="pvTitle"></h3>
+        <p id="pvSub"></p>
+      </div>
+      <button id="pvClose" type="button" class="ghost">Close</button>
+    </div>
+    <div class="modal-stage" id="pvStage"></div>
+    <div class="modal-actions">
+      <button id="pvPrint" type="button" class="ghost">Print this sheet</button>
+      <button id="pvOpen" type="button">Open in editor</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -853,7 +894,7 @@ function thumbFor(st) {
 
 function memCard(m) {
   const card = makeEl('article', 'mem');
-  card.appendChild(thumbFor(m.state));
+  card.appendChild(clickableThumb(m));
   const meta = makeEl('div', 'mem-meta');
   const title = makeEl('input', 'mem-title');
   title.value = m.title;
@@ -869,7 +910,9 @@ function memCard(m) {
   open.addEventListener('click', () => { restore(m.state); toast(`Opened "${m.title}"`); });
   const del = makeEl('button', 'ghost', 'Move to trash');
   del.addEventListener('click', () => setTrashed(m, true));
-  btns.append(open, del);
+  const view = makeEl('button', 'ghost', 'View template');
+  view.addEventListener('click', () => openPreview(m));
+  btns.append(view, open, del);
   meta.append(title, info, note, btns);
   card.appendChild(meta);
   return card;
@@ -877,7 +920,7 @@ function memCard(m) {
 
 function trashCard(m) {
   const card = makeEl('article', 'mem trashed');
-  card.appendChild(thumbFor(m.state));
+  card.appendChild(clickableThumb(m));
   const meta = makeEl('div', 'mem-meta');
   meta.append(makeEl('div', 'mem-title', m.title), makeEl('div', 'mem-sub', `${fmtDate(m.createdAt)} · In trash`));
   const btns = makeEl('div', 'mem-btns');
@@ -1133,6 +1176,107 @@ if (sb) {
 } else {
   checkConnection();
 }
+
+/* ---------- Template popup ---------- */
+function clickableThumb(m) {
+  const t = thumbFor(m.state);
+  t.classList.add('clickable');
+  t.title = 'Click to view this template';
+  t.addEventListener('click', () => openPreview(m));
+  return t;
+}
+
+function buildPreview(st) {
+  const t = THEMES[st.theme] || THEMES.classic;
+  const sheetEl = makeEl('div', 'sheet ' + (st.layout === 'strips' ? 'mode-strips' : 'mode-instax'));
+  sheetEl.style.setProperty('--paper', t.paper);
+  sheetEl.style.setProperty('--card', t.card);
+  sheetEl.style.setProperty('--ink', t.ink);
+  sheetEl.style.setProperty('--pattern', t.pattern);
+  sheetEl.style.setProperty('--size', t.size);
+  sheetEl.style.backgroundColor = st.bg;
+  const bandStyle = t.band ? `background:${t.band};display:block` : 'display:none';
+  const url = s => (st.removeOn[s] && st.proc[s]) ? st.proc[s] : st.photos[s];
+  const picFor = s => {
+    const u = url(s);
+    const p = makeEl('div', u ? 'pic filled' : 'pic');
+    if (u) p.style.backgroundImage = `url("${u}")`;
+    p.style.transform = `scale(${st.zoom[s]})`;
+    p.style.backgroundPosition = `${st.pos[s].x}% ${st.pos[s].y}%`;
+    p.style.filter = FILTERS[st.filter] || '';
+    return p;
+  };
+  if (st.layout === 'strips') {
+    for (let c = 0; c < STRIPS; c++) {
+      const strip = makeEl('div', 'strip');
+      strip.innerHTML = `<div class="band" style="${bandStyle}"></div>
+        <div class="head"><div class="brand">${t.brand}<small>${t.tag}</small></div><div class="mark"></div></div>`;
+      const photos = makeEl('div', 'photos');
+      for (let i = 0; i < PER_STRIP; i++) {
+        const slot = c * PER_STRIP + i;
+        const frame = makeEl('div', 'frame');
+        const clip = makeEl('div', 'clip');
+        clip.style.background = st.cardBg[slot];
+        clip.appendChild(picFor(slot));
+        frame.appendChild(clip);
+        photos.appendChild(frame);
+      }
+      strip.appendChild(photos);
+      const foot = makeEl('div', 'foot');
+      foot.append(makeEl('span', '', t.foot), makeEl('span', '', `No. ${String(c + 1).padStart(2, '0')}`));
+      strip.appendChild(foot);
+      sheetEl.appendChild(strip);
+    }
+  } else {
+    for (let c = 0; c < CARDS; c++) {
+      const card = makeEl('div', 'card');
+      card.style.background = t.card;
+      card.innerHTML = `<div class="band" style="${bandStyle}"></div>`;
+      const img = makeEl('div', 'img');
+      img.style.background = st.cardBg[c];
+      img.appendChild(picFor(c));
+      card.appendChild(img);
+      card.appendChild(makeEl('div', 'cap', st.captions[c] || ''));
+      sheetEl.appendChild(card);
+    }
+  }
+  return sheetEl;
+}
+
+let previewMem = null;
+function openPreview(m) {
+  previewMem = m;
+  $('pvTitle').textContent = m.title;
+  $('pvSub').textContent = `${fmtDate(m.createdAt)} · ${m.state.layout === 'strips' ? '3 Strips' : 'Instax Cards'} · ${THEME_NAMES[m.state.theme] || m.state.theme}`;
+  const stage = $('pvStage');
+  stage.innerHTML = '';
+  const dims = m.state.layout === 'strips' ? { w: 835.2, h: 816 } : { w: 1344, h: 816 };
+  const wrap = makeEl('div', 'pv-wrap');
+  const sheetEl = buildPreview(m.state);
+  wrap.appendChild(sheetEl);
+  stage.appendChild(wrap);
+  $('previewModal').hidden = false;
+  const k = Math.min(1, (stage.clientWidth - 48) / dims.w);
+  wrap.style.width = (dims.w * k) + 'px';
+  wrap.style.height = (dims.h * k) + 'px';
+  sheetEl.style.transform = `scale(${k})`;
+}
+function closePreview() { $('previewModal').hidden = true; $('pvStage').innerHTML = ''; previewMem = null; }
+$('pvClose').addEventListener('click', closePreview);
+$('previewModal').addEventListener('click', e => { if (e.target.id === 'previewModal') closePreview(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('previewModal').hidden) closePreview(); });
+$('pvOpen').addEventListener('click', () => {
+  if (!previewMem) return;
+  const m = previewMem;
+  closePreview();
+  restore(m.state);
+  toast(`Opened "${m.title}"`, 'success');
+});
+$('pvPrint').addEventListener('click', () => {
+  document.body.classList.add('print-preview');
+  window.print();
+});
+window.addEventListener('afterprint', () => document.body.classList.remove('print-preview'));
 
 updateAuthUI();
 render();
