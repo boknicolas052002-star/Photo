@@ -111,6 +111,11 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
   .pic.is-selected { outline: none; }
   .cap:empty::before { content: none; }
 }
+.auth { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 13px; }
+.auth input { font: inherit; padding: 8px 10px; border: 1px solid #c9c5bc; border-radius: 3px; min-width: 180px; }
+.auth button { font: inherit; font-weight: 700; background: #1a1a1a; color: #fff; border: 1px solid #1a1a1a; border-radius: 3px; padding: 8px 14px; cursor: pointer; }
+.auth button.ghost { background: transparent; color: #1a1a1a; }
+.auth button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
@@ -196,7 +201,19 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
       <button id="exportMem" type="button">Download backup</button>
     </div>
   </div>
-  <p class="hint">Saved memories stay on this page while it is open. Download a backup to keep them safe, then import it next time you open the editor.</p>
+  <div class="auth">
+    <div id="authIn">
+      <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+      <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="signIn" type="button">Sign in</button>
+      <button id="signUp" type="button" class="ghost">Sign up</button>
+    </div>
+    <div id="authOut" hidden>
+      <span id="authWho"></span>
+      <button id="signOut" type="button" class="ghost">Sign out</button>
+    </div>
+  </div>
+  <p class="hint">Memories are saved to your Supabase account after you sign in. Download a backup for an offline copy.</p>
   <div id="memGrid" class="mem-grid"></div>
   <div id="trashWrap" hidden>
     <h2>Trash</h2>
@@ -208,6 +225,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <script>
 const SLOTS = 12;                 // 12 separate photo slots: strips use all 12, cards use the first 8
 const CARDS = 8, STRIPS = 3, PER_STRIP = 4;
@@ -611,7 +629,7 @@ function showPage(name) {
   $('pageHistory').hidden = name !== 'history';
   $('navSheet').classList.toggle('active', name === 'sheet');
   $('navHistory').classList.toggle('active', name === 'history');
-  if (name === 'history') renderHistory();
+  if (name === 'history') { renderHistory(); loadRemote(); }
   window.scrollTo(0, 0);
 }
 $('navSheet').addEventListener('click', () => showPage('sheet'));
@@ -660,12 +678,49 @@ function restore(st) {
   showPage('sheet');
 }
 
-function saveMemory() {
+async function saveMemory() {
+  if (!session) { toast('Sign in first to save to history'); showPage('history'); return; }
+  const uid = session.user.id;
+  const sheetId = crypto.randomUUID();
   const title = $('memTitle').value.trim() || `Sheet ${new Date().toLocaleDateString()}`;
-  memories.unshift({ id: newId(), title, note: '', createdAt: Date.now(), deleted: false, state: snapshot() });
-  $('memTitle').value = '';
-  updateNav();
-  toast('Saved to history');
+  const layoutNow = layout();
+  const slotRows = [];
+  const btn = $('saveMem');
+  btn.disabled = true;
+  try {
+    for (const s of activeSlots()) {
+      if (!photos[s]) continue;
+      const path = `${uid}/${sheetId}/slot-${s}.png`;
+      const blob = photos[s].startsWith('data:') ? dataUrlToBlob(photos[s]) : await (await fetch(photos[s])).blob();
+      const { error: upErr } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/png', upsert: true });
+      if (upErr) throw upErr;
+      slotRows.push({ sheet_id: sheetId, slot_index: s, photo_path: path, zoom: zoom[s], pos_x: pos[s].x, pos_y: pos[s].y,
+        remove_bg: removeOn[s], card_color: cardBg[s], strength: tolv[s] });
+    }
+    const { error: sheetErr } = await sb.from('photobooth_sheets').insert({
+      id: sheetId, user_id: uid, title, note: '', layout: layoutNow,
+      theme: $('themeSelect').value, filter: $('filterSelect').value, background_color: $('bgColor').value
+    });
+    if (sheetErr) throw sheetErr;
+    if (slotRows.length) {
+      const { error } = await sb.from('photobooth_slots').insert(slotRows);
+      if (error) throw error;
+    }
+    if (layoutNow === 'instax') {
+      const capRows = captions.map((c, i) => ({ sheet_id: sheetId, card_index: i, caption: c.slice(0, 200) })).filter(r => r.caption.trim());
+      if (capRows.length) {
+        const { error } = await sb.from('photobooth_captions').insert(capRows);
+        if (error) throw error;
+      }
+    }
+    $('memTitle').value = '';
+    toast('Saved to history');
+    await loadRemote();
+  } catch (err) {
+    toast('Save failed: ' + (err.message || err));
+  } finally {
+    btn.disabled = false;
+  }
 }
 $('saveMem').addEventListener('click', saveMemory);
 
@@ -699,18 +754,18 @@ function memCard(m) {
   const meta = makeEl('div', 'mem-meta');
   const title = makeEl('input', 'mem-title');
   title.value = m.title;
-  title.addEventListener('input', () => { m.title = title.value; });
+  title.addEventListener('input', () => { m.title = title.value; queueUpdate(m, { title: m.title }); });
   const info = makeEl('div', 'mem-sub',
     `${fmtDate(m.createdAt)} · ${m.state.layout === 'strips' ? '3 Strips' : 'Instax Cards'} · ${THEME_NAMES[m.state.theme] || m.state.theme} · ${countPhotos(m.state)} photos`);
   const note = makeEl('textarea', 'mem-note');
   note.placeholder = 'Write a memory...';
   note.value = m.note;
-  note.addEventListener('input', () => { m.note = note.value; });
+  note.addEventListener('input', () => { m.note = note.value; queueUpdate(m, { note: m.note }); });
   const btns = makeEl('div', 'mem-btns');
   const open = makeEl('button', '', 'Open in editor');
   open.addEventListener('click', () => { restore(m.state); toast(`Opened "${m.title}"`); });
   const del = makeEl('button', 'ghost', 'Move to trash');
-  del.addEventListener('click', () => { m.deleted = true; renderHistory(); toast('Moved to trash. You can restore it anytime.'); });
+  del.addEventListener('click', () => setTrashed(m, true));
   btns.append(open, del);
   meta.append(title, info, note, btns);
   card.appendChild(meta);
@@ -724,7 +779,7 @@ function trashCard(m) {
   meta.append(makeEl('div', 'mem-title', m.title), makeEl('div', 'mem-sub', `${fmtDate(m.createdAt)} · In trash`));
   const btns = makeEl('div', 'mem-btns');
   const restoreBtn = makeEl('button', '', 'Restore');
-  restoreBtn.addEventListener('click', () => { m.deleted = false; renderHistory(); toast('Restored'); });
+  restoreBtn.addEventListener('click', () => setTrashed(m, false));
   btns.appendChild(restoreBtn);
   meta.appendChild(btns);
   card.appendChild(meta);
@@ -778,6 +833,115 @@ $('importFile').addEventListener('change', e => {
     }
   };
   r.readAsText(f);
+});
+
+/* ---------- Supabase: auth, load, save, trash ---------- */
+const SUPABASE_URL = 'https://hkiklfowumhkpuyznlfs.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_9sZooLQi-QMvt2Z0zr87Jw_DKLWLCm8';
+const BUCKET = 'photobooth';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let session = null;
+const pendingUpdates = {};
+
+function dataUrlToBlob(d) {
+  const [head, b64] = d.split(',');
+  const mime = head.match(/:(.*?);/)[1];
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function updateAuthUI() {
+  $('authIn').hidden = !!session;
+  $('authOut').hidden = !session;
+  $('authWho').textContent = session ? `Signed in as ${session.user.email}` : '';
+}
+
+async function signIn() {
+  const email = $('authEmail').value.trim(), password = $('authPass').value;
+  if (!email || !password) return toast('Enter email and password');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) toast(error.message);
+}
+async function signUp() {
+  const email = $('authEmail').value.trim(), password = $('authPass').value;
+  if (!email || !password) return toast('Enter email and password');
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) return toast(error.message);
+  toast(data.session ? 'Account created' : 'Check your email to confirm, then sign in');
+}
+$('signIn').addEventListener('click', signIn);
+$('signUp').addEventListener('click', signUp);
+$('signOut').addEventListener('click', () => sb.auth.signOut());
+
+function defaultState() {
+  const st = { layout: 'instax', theme: 'classic', filter: 'none', bg: '#ffffff', captions: Array(CARDS).fill(''),
+    photos: {}, proc: {}, zoom: {}, pos: {}, removeOn: {}, cardBg: {}, tolv: {} };
+  for (let s = 0; s < SLOTS; s++) { st.zoom[s] = 1; st.pos[s] = { x: 50, y: 50 }; st.removeOn[s] = false; st.cardBg[s] = '#ffffff'; st.tolv[s] = 40; }
+  return st;
+}
+
+function rowToMemory(r, urlMap) {
+  const st = defaultState();
+  st.layout = r.layout; st.theme = r.theme; st.filter = r.filter; st.bg = r.background_color;
+  (r.photobooth_captions || []).forEach(c => { st.captions[c.card_index] = c.caption; });
+  (r.photobooth_slots || []).forEach(sl => {
+    const s = sl.slot_index;
+    st.zoom[s] = Number(sl.zoom); st.pos[s] = { x: Number(sl.pos_x), y: Number(sl.pos_y) };
+    st.removeOn[s] = sl.remove_bg; st.cardBg[s] = sl.card_color; st.tolv[s] = sl.strength;
+    if (sl.photo_path) st.photos[s] = urlMap[sl.photo_path] || null;
+  });
+  return { id: r.id, remote: true, title: r.title, note: r.note, createdAt: Date.parse(r.created_at), deleted: !!r.deleted_at, state: st };
+}
+
+async function loadRemote() {
+  for (let i = memories.length - 1; i >= 0; i--) if (memories[i].remote) memories.splice(i, 1);
+  if (session) {
+    const { data, error } = await sb.from('photobooth_sheets')
+      .select('*, photobooth_slots(*), photobooth_captions(*)')
+      .order('created_at', { ascending: false });
+    if (error) {
+      toast('Could not load memories: ' + error.message);
+    } else {
+      const paths = [];
+      data.forEach(r => (r.photobooth_slots || []).forEach(sl => { if (sl.photo_path) paths.push(sl.photo_path); }));
+      const urlMap = {};
+      if (paths.length) {
+        const { data: signed, error: sErr } = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
+        if (!sErr) signed.forEach(x => { if (x.signedUrl) urlMap[x.path] = x.signedUrl; });
+      }
+      data.forEach(r => memories.push(rowToMemory(r, urlMap)));
+    }
+  }
+  updateNav();
+  renderHistory();
+}
+
+function queueUpdate(m, fields) {
+  if (!m.remote) return;
+  clearTimeout(pendingUpdates[m.id]);
+  pendingUpdates[m.id] = setTimeout(async () => {
+    const { error } = await sb.from('photobooth_sheets').update(fields).eq('id', m.id);
+    if (error) toast('Could not save change: ' + error.message);
+  }, 600);
+}
+
+async function setTrashed(m, trashed) {
+  m.deleted = trashed;
+  renderHistory();
+  if (m.remote) {
+    const { error } = await sb.from('photobooth_sheets')
+      .update({ deleted_at: trashed ? new Date().toISOString() : null }).eq('id', m.id);
+    if (error) return toast('Could not update: ' + error.message);
+  }
+  toast(trashed ? 'Moved to trash. You can restore it anytime.' : 'Restored');
+}
+
+sb.auth.onAuthStateChange((_event, s) => {
+  session = s;
+  updateAuthUI();
+  loadRemote();
 });
 
 render();
