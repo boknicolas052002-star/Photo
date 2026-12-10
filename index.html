@@ -129,6 +129,22 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .gate-card #authIn button { font: inherit; font-weight: 700; padding: 11px; background: #1a1a1a; color: #fff; border: 1px solid #1a1a1a; border-radius: 3px; cursor: pointer; }
 .gate-card #authIn button.ghost { background: #fff; color: #1a1a1a; }
 .gate-card #authIn button:disabled { opacity: .5; cursor: default; }
+.hist-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 18px; }
+.hist-tools input, .hist-tools select { font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid #c9c5bc; border-radius: 3px; background: #fff; }
+.hist-tools input { min-width: 220px; }
+.seg { display: flex; }
+.seg button { font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border: 1px solid #1a1a1a; background: #fff; color: #1a1a1a; cursor: pointer; }
+.seg button:first-child { border-radius: 3px 0 0 3px; }
+.seg button:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
+.seg button.on { background: #1a1a1a; color: #fff; }
+.mem-grid.list { grid-template-columns: 1fr; gap: 12px; }
+.mem.list-row { flex-direction: row; }
+.mem.list-row .thumb { flex: 0 0 300px; }
+.mem.list-row .mem-meta { flex: 1; }
+.sheet { transition: opacity .45s ease, transform .45s ease, filter .45s ease; }
+.sheet.saving-out { opacity: 0; transform: scale(.96) translateY(12px); filter: blur(2px); }
+.sheet.saving-in { animation: sheetIn .6s ease; }
+@keyframes sheetIn { 0% { opacity: 0; transform: scale(1.03); } 100% { opacity: 1; transform: none; } }
 .navauth #authWho { color: #fff; background: #2e7d32; padding: 6px 10px; border-radius: 3px; font-weight: 700; }
 .navauth button.ghost { color: #fff; border-color: #fff; }
 .conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
@@ -244,6 +260,32 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
     </div>
   </div>
   <p class="hint">Memories are saved to your Supabase account after you sign in. Download a backup for an offline copy.</p>
+  <div class="hist-tools">
+    <input id="hSearch" type="search" placeholder="Search title or note">
+    <select id="hSort" aria-label="Sort">
+      <option value="newest">Newest first</option>
+      <option value="oldest">Oldest first</option>
+      <option value="title">Title A to Z</option>
+      <option value="photos">Most photos</option>
+    </select>
+    <select id="hLayout" aria-label="Layout">
+      <option value="all">All layouts</option>
+      <option value="instax">Instax Cards</option>
+      <option value="strips">3 Strips</option>
+    </select>
+    <select id="hTheme" aria-label="Theme">
+      <option value="all">All themes</option>
+      <option value="classic">Classic</option>
+      <option value="mechanic">Mechanic</option>
+      <option value="technician">Technician</option>
+      <option value="driver">Driver</option>
+      <option value="operator">Operator</option>
+    </select>
+    <div class="seg">
+      <button id="vGrid" type="button" class="on">Grid</button>
+      <button id="vList" type="button">List</button>
+    </div>
+  </div>
   <div id="memGrid" class="mem-grid"></div>
   <div id="trashWrap" hidden>
     <h2>Trash</h2>
@@ -724,6 +766,20 @@ function restore(st) {
   showPage('sheet');
 }
 
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function resetForNextSheet() {
+  sheet.classList.add('saving-out');
+  await wait(450);
+  for (let s = 0; s < SLOTS; s++) clearSlot(s);
+  captions.fill('');
+  selected = null;
+  $('memTitle').value = '';
+  render();
+  sheet.classList.add('saving-in');
+  setTimeout(() => sheet.classList.remove('saving-in'), 650);
+  toast('Saved to history. The sheet is cleared, ready for the next one.', 'success');
+}
+
 async function saveMemory() {
   if (!session) { toast('Sign in at the top right first, then click Save to history'); $('authEmail').focus(); return; }
   const uid = session.user.id;
@@ -733,6 +789,7 @@ async function saveMemory() {
   const slotRows = [];
   const btn = $('saveMem');
   btn.disabled = true;
+  btn.textContent = 'Saving...';
   try {
     for (const s of activeSlots()) {
       if (!photos[s]) continue;
@@ -759,13 +816,13 @@ async function saveMemory() {
         if (error) throw error;
       }
     }
-    $('memTitle').value = '';
-    toast('Saved to history');
     await loadRemote();
+    await resetForNextSheet();
   } catch (err) {
     toast('Save failed: ' + (err.message || err));
   } finally {
     btn.disabled = false;
+    btn.textContent = 'Save to history';
   }
 }
 $('saveMem').addEventListener('click', saveMemory);
@@ -832,19 +889,65 @@ function trashCard(m) {
   return card;
 }
 
-function renderHistory() {
-  const live = memories.filter(m => !m.deleted), gone = memories.filter(m => m.deleted);
-  updateNav();
-  $('histCount').textContent = `${live.length} saved${gone.length ? ` · ${gone.length} in trash` : ''}`;
-  const grid = $('memGrid');
-  grid.innerHTML = '';
-  if (!live.length) grid.appendChild(makeEl('p', 'empty', 'No saved memories yet. Make a sheet in the editor, then click "Save to history".'));
-  live.forEach(m => grid.appendChild(memCard(m)));
-  const tr = $('trashGrid');
-  tr.innerHTML = '';
-  $('trashWrap').hidden = gone.length === 0;
-  gone.forEach(m => tr.appendChild(trashCard(m)));
+const hView = { search: '', sort: 'newest', layout: 'all', theme: 'all', view: 'grid' };
+function filteredMemories(list) {
+  const q = hView.search.trim().toLowerCase();
+  const out = list.filter(m =>
+    (hView.layout === 'all' || m.state.layout === hView.layout) &&
+    (hView.theme === 'all' || m.state.theme === hView.theme) &&
+    (!q || m.title.toLowerCase().includes(q) || (m.note || '').toLowerCase().includes(q)));
+  const sorters = {
+    newest: (a, b) => b.createdAt - a.createdAt,
+    oldest: (a, b) => a.createdAt - b.createdAt,
+    title: (a, b) => a.title.localeCompare(b.title),
+    photos: (a, b) => countPhotos(b.state) - countPhotos(a.state)
+  };
+  return out.sort(sorters[hView.sort]);
 }
+
+function renderHistory() {
+  const active = memories.filter(m => !m.deleted), trashed = memories.filter(m => m.deleted);
+  updateNav();
+  const live = filteredMemories(active), gone = filteredMemories(trashed);
+  const listMode = hView.view === 'list';
+  $('histCount').textContent = `${active.length} saved${trashed.length ? ` · ${trashed.length} in trash` : ''}` +
+    (live.length !== active.length ? ` · showing ${live.length}` : '');
+  const grid = $('memGrid');
+  grid.className = 'mem-grid' + (listMode ? ' list' : '');
+  grid.innerHTML = '';
+  if (!live.length) {
+    grid.appendChild(makeEl('p', 'empty', active.length
+      ? 'No memories match these filters.'
+      : 'No saved memories yet. Make a sheet in the editor, then click "Save to history".'));
+  }
+  live.forEach(m => {
+    const card = memCard(m);
+    if (listMode) card.classList.add('list-row');
+    grid.appendChild(card);
+  });
+  const tr = $('trashGrid');
+  tr.className = 'mem-grid' + (listMode ? ' list' : '');
+  tr.innerHTML = '';
+  $('trashWrap').hidden = trashed.length === 0;
+  gone.forEach(m => {
+    const card = trashCard(m);
+    if (listMode) card.classList.add('list-row');
+    tr.appendChild(card);
+  });
+}
+
+function setView(v) {
+  hView.view = v;
+  $('vGrid').classList.toggle('on', v === 'grid');
+  $('vList').classList.toggle('on', v === 'list');
+  renderHistory();
+}
+$('hSearch').addEventListener('input', e => { hView.search = e.target.value; renderHistory(); });
+$('hSort').addEventListener('change', e => { hView.sort = e.target.value; renderHistory(); });
+$('hLayout').addEventListener('change', e => { hView.layout = e.target.value; renderHistory(); });
+$('hTheme').addEventListener('change', e => { hView.theme = e.target.value; renderHistory(); });
+$('vGrid').addEventListener('click', () => setView('grid'));
+$('vList').addEventListener('click', () => setView('list'));
 
 /* ---------- Backup: download and import (memories live in this page while it is open) ---------- */
 $('exportMem').addEventListener('click', () => {
