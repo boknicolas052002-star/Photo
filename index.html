@@ -169,6 +169,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .modal-head button.ghost { border: 1px solid #1a1a1a; font: inherit; font-weight: 700; padding: 8px 14px; border-radius: 3px; cursor: pointer; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.mem-btns button.danger { background: #b00020; border-color: #b00020; color: #fff; }
 .navauth #authWho { color: #fff; background: #2e7d32; padding: 6px 10px; border-radius: 3px; font-weight: 700; }
 .navauth button.ghost { color: #fff; border-color: #fff; }
 .conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
@@ -901,10 +902,6 @@ function memCard(m) {
   title.addEventListener('input', () => { m.title = title.value; queueUpdate(m, { title: m.title }); });
   const info = makeEl('div', 'mem-sub',
     `${fmtDate(m.createdAt)} · ${m.state.layout === 'strips' ? '3 Strips' : 'Instax Cards'} · ${THEME_NAMES[m.state.theme] || m.state.theme} · ${countPhotos(m.state)} photos`);
-  const note = makeEl('textarea', 'mem-note');
-  note.placeholder = 'Write a memory...';
-  note.value = m.note;
-  note.addEventListener('input', () => { m.note = note.value; queueUpdate(m, { note: m.note }); });
   const btns = makeEl('div', 'mem-btns');
   const open = makeEl('button', '', 'Open in editor');
   open.addEventListener('click', () => { restore(m.state); toast(`Opened "${m.title}"`); });
@@ -913,7 +910,7 @@ function memCard(m) {
   const view = makeEl('button', 'ghost', 'View template');
   view.addEventListener('click', () => openPreview(m));
   btns.append(view, open, del);
-  meta.append(title, info, note, btns);
+  meta.append(title, info, btns);
   card.appendChild(meta);
   return card;
 }
@@ -926,7 +923,9 @@ function trashCard(m) {
   const btns = makeEl('div', 'mem-btns');
   const restoreBtn = makeEl('button', '', 'Restore');
   restoreBtn.addEventListener('click', () => setTrashed(m, false));
-  btns.appendChild(restoreBtn);
+  const forever = makeEl('button', 'danger', 'Delete permanently');
+  forever.addEventListener('click', () => deleteForever(m));
+  btns.append(restoreBtn, forever);
   meta.appendChild(btns);
   card.appendChild(meta);
   return card;
@@ -1277,6 +1276,28 @@ $('pvPrint').addEventListener('click', () => {
   window.print();
 });
 window.addEventListener('afterprint', () => document.body.classList.remove('print-preview'));
+
+/* ---------- Permanent delete (removes the row, its photos and captions) ---------- */
+async function deleteForever(m) {
+  if (!confirm(`Delete "${m.title}" permanently? The photos and captions will be removed and this cannot be undone.`)) return;
+  if (m.remote) {
+    if (!session) return toast('Sign in first to delete this memory from your account', 'error');
+    const folder = `${session.user.id}/${m.id}`;
+    const { data: files, error: listErr } = await sb.storage.from(BUCKET).list(folder, { limit: 100 });
+    if (listErr) return toast('Could not read photo files: ' + listErr.message, 'error');
+    if (files && files.length) {
+      const { error: rmErr } = await sb.storage.from(BUCKET).remove(files.map(f => `${folder}/${f.name}`));
+      if (rmErr) return toast('Could not delete photo files: ' + rmErr.message, 'error');
+    }
+    const { error } = await sb.from('photobooth_sheets').delete().eq('id', m.id);
+    if (error) return toast('Could not delete memory: ' + error.message, 'error');
+  }
+  const i = memories.indexOf(m);
+  if (i >= 0) memories.splice(i, 1);
+  renderHistory();
+  updateNav();
+  toast('Deleted permanently.', 'success');
+}
 
 updateAuthUI();
 render();
