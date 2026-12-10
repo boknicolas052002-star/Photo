@@ -66,7 +66,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .toolbar input[type=range] { width: 90px; }
 
 /* ---------- Toast ---------- */
-.toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -46%) scale(.96); width: min(380px, 90vw); background: #fff; color: #1a1a1a; padding: 18px 20px 16px 22px; border-radius: 6px; border-left: 6px solid #2e7d32; box-shadow: 0 14px 40px rgba(0,0,0,.3); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 50; }
+.toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -46%) scale(.96); width: min(380px, 90vw); background: #fff; color: #1a1a1a; padding: 18px 20px 16px 22px; border-radius: 6px; border-left: 6px solid #2e7d32; box-shadow: 0 14px 40px rgba(0,0,0,.3); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 300; }
 .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
 .toast.error { border-left-color: #b00020; }
 .toast.info { border-left-color: #1565c0; }
@@ -119,6 +119,16 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .auth { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 13px; }
 .navauth { margin: 0 0 0 auto; padding: 6px 12px; margin-top: 0; color: #fff; }
 .navauth input { min-width: 150px; padding: 6px 8px; }
+.gate { position: fixed; inset: 0; z-index: 200; background: #1a1a1a; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.gate-card { background: #fff; width: min(380px, 100%); padding: 28px 26px; border-radius: 6px; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+.gate-brand { font-size: 12px; font-weight: 700; color: #777; }
+.gate-card h2 { margin: 4px 0 8px; font-size: 24px; }
+.gate-msg { font-size: 14px; color: #555; margin: 0 0 16px; }
+.gate-card #authIn { display: flex; flex-direction: column; gap: 10px; }
+.gate-card #authIn input { font: inherit; padding: 11px 12px; border: 1px solid #c9c5bc; border-radius: 3px; }
+.gate-card #authIn button { font: inherit; font-weight: 700; padding: 11px; background: #1a1a1a; color: #fff; border: 1px solid #1a1a1a; border-radius: 3px; cursor: pointer; }
+.gate-card #authIn button.ghost { background: #fff; color: #1a1a1a; }
+.gate-card #authIn button:disabled { opacity: .5; cursor: default; }
 .navauth #authWho { color: #fff; background: #2e7d32; padding: 6px 10px; border-radius: 3px; font-weight: 700; }
 .navauth button.ghost { color: #fff; border-color: #fff; }
 .conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
@@ -131,18 +141,25 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 </style>
 </head>
 <body>
-
-<nav class="nav">
-  <button id="navSheet" class="tab active" type="button">Sheet Editor</button>
-  <button id="navHistory" class="tab" type="button">History (0)</button>
-  <span id="connStatus" class="conn">Checking Supabase...</span>
-  <div class="auth navauth">
+<div id="gate" class="gate">
+  <div class="gate-card">
+    <div class="gate-brand">Yuval Trucking</div>
+    <h2>Photobooth</h2>
+    <p id="gateMsg" class="gate-msg">Checking sign-in...</p>
     <div id="authIn">
       <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
       <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
       <button id="signIn" type="button">Sign in</button>
       <button id="signUp" type="button" class="ghost">Sign up</button>
     </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <button id="navSheet" class="tab active" type="button">Sheet Editor</button>
+  <button id="navHistory" class="tab" type="button">History (0)</button>
+  <span id="connStatus" class="conn">Checking Supabase...</span>
+  <div class="auth navauth">
     <div id="authOut" hidden>
       <span id="authWho"></span>
       <button id="signOut" type="button" class="ghost">Sign out</button>
@@ -881,10 +898,14 @@ function dataUrlToBlob(d) {
   return new Blob([bytes], { type: mime });
 }
 
+let authReady = false;
 function updateAuthUI() {
-  $('authIn').hidden = !!session;
+  $('gate').hidden = !!session;
   $('authOut').hidden = !session;
   $('authWho').textContent = session ? `Signed in as ${session.user.email}` : '';
+  if (!sb) $('gateMsg').textContent = 'Supabase library did not load. Check your internet connection.';
+  else $('gateMsg').textContent = authReady ? 'Sign in to open the photobooth.' : 'Checking sign-in...';
+  $('authIn').hidden = !sb || !authReady;
 }
 
 async function signIn() {
@@ -999,6 +1020,7 @@ async function checkConnection() {
 if (sb) {
   sb.auth.onAuthStateChange((event, s) => {
     session = s;
+    authReady = true;
     updateAuthUI();
     loadRemote();
     checkConnection();
@@ -1009,6 +1031,7 @@ if (sb) {
   checkConnection();
 }
 
+updateAuthUI();
 render();
 </script>
 </body>
