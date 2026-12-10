@@ -70,7 +70,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 [hidden] { display: none !important; }
-.nav { display: flex; background: #111; position: sticky; top: 0; z-index: 30; }
+.nav { display: flex; flex-wrap: wrap; align-items: center; background: #111; position: sticky; top: 0; z-index: 30; }
 .tab { font: inherit; font-weight: 700; background: transparent; color: #aaa; border: 0; padding: 12px 18px; cursor: pointer; }
 .tab.active { color: #fff; box-shadow: inset 0 -3px 0 #f5a623; }
 .controls .memInput { font: inherit; padding: 8px 9px; border: 0; border-radius: 3px; width: 170px; }
@@ -112,6 +112,12 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
   .cap:empty::before { content: none; }
 }
 .auth { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 13px; }
+.navauth { margin: 0 0 0 auto; padding: 6px 12px; margin-top: 0; color: #fff; }
+.navauth input { min-width: 150px; padding: 6px 8px; }
+.navauth #authWho { color: #ddd; }
+.conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
+.conn.ok { background: #2e7d32; }
+.conn.bad { background: #b00020; }
 .auth input { font: inherit; padding: 8px 10px; border: 1px solid #c9c5bc; border-radius: 3px; min-width: 180px; }
 .auth button { font: inherit; font-weight: 700; background: #1a1a1a; color: #fff; border: 1px solid #1a1a1a; border-radius: 3px; padding: 8px 14px; cursor: pointer; }
 .auth button.ghost { background: transparent; color: #1a1a1a; }
@@ -123,6 +129,19 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 <nav class="nav">
   <button id="navSheet" class="tab active" type="button">Sheet Editor</button>
   <button id="navHistory" class="tab" type="button">History (0)</button>
+  <span id="connStatus" class="conn">Checking Supabase...</span>
+  <div class="auth navauth">
+    <div id="authIn">
+      <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+      <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="signIn" type="button">Sign in</button>
+      <button id="signUp" type="button" class="ghost">Sign up</button>
+    </div>
+    <div id="authOut" hidden>
+      <span id="authWho"></span>
+      <button id="signOut" type="button" class="ghost">Sign out</button>
+    </div>
+  </div>
 </nav>
 
 <section id="pageSheet">
@@ -199,18 +218,6 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
     <div class="hist-actions">
       <button id="importMem" type="button" class="ghost">Import backup</button>
       <button id="exportMem" type="button">Download backup</button>
-    </div>
-  </div>
-  <div class="auth">
-    <div id="authIn">
-      <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
-      <input id="authPass" type="password" placeholder="Password" autocomplete="current-password">
-      <button id="signIn" type="button">Sign in</button>
-      <button id="signUp" type="button" class="ghost">Sign up</button>
-    </div>
-    <div id="authOut" hidden>
-      <span id="authWho"></span>
-      <button id="signOut" type="button" class="ghost">Sign out</button>
     </div>
   </div>
   <p class="hint">Memories are saved to your Supabase account after you sign in. Download a backup for an offline copy.</p>
@@ -679,7 +686,7 @@ function restore(st) {
 }
 
 async function saveMemory() {
-  if (!session) { toast('Sign in first to save to history'); showPage('history'); return; }
+  if (!session) { toast('Sign in at the top right first, then click Save to history'); $('authEmail').focus(); return; }
   const uid = session.user.id;
   const sheetId = crypto.randomUUID();
   const title = $('memTitle').value.trim() || `Sheet ${new Date().toLocaleDateString()}`;
@@ -839,7 +846,7 @@ $('importFile').addEventListener('change', e => {
 const SUPABASE_URL = 'https://hkiklfowumhkpuyznlfs.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_9sZooLQi-QMvt2Z0zr87Jw_DKLWLCm8';
 const BUCKET = 'photobooth';
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const sb = (typeof supabase !== 'undefined') ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let session = null;
 const pendingUpdates = {};
 
@@ -859,12 +866,14 @@ function updateAuthUI() {
 }
 
 async function signIn() {
+  if (!sb) return toast('Supabase library did not load. Check your internet connection.');
   const email = $('authEmail').value.trim(), password = $('authPass').value;
   if (!email || !password) return toast('Enter email and password');
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) toast(error.message);
 }
 async function signUp() {
+  if (!sb) return toast('Supabase library did not load. Check your internet connection.');
   const email = $('authEmail').value.trim(), password = $('authPass').value;
   if (!email || !password) return toast('Enter email and password');
   const { data, error } = await sb.auth.signUp({ email, password });
@@ -873,7 +882,7 @@ async function signUp() {
 }
 $('signIn').addEventListener('click', signIn);
 $('signUp').addEventListener('click', signUp);
-$('signOut').addEventListener('click', () => sb.auth.signOut());
+$('signOut').addEventListener('click', () => { if (sb) sb.auth.signOut(); });
 
 function defaultState() {
   const st = { layout: 'instax', theme: 'classic', filter: 'none', bg: '#ffffff', captions: Array(CARDS).fill(''),
@@ -938,11 +947,35 @@ async function setTrashed(m, trashed) {
   toast(trashed ? 'Moved to trash. You can restore it anytime.' : 'Restored');
 }
 
-sb.auth.onAuthStateChange((_event, s) => {
-  session = s;
-  updateAuthUI();
-  loadRemote();
-});
+async function checkConnection() {
+  const el = $('connStatus');
+  const show = (ok, msg) => { el.textContent = msg; el.className = 'conn ' + (ok ? 'ok' : 'bad'); };
+  if (!sb) return show(false, 'Supabase library did not load (CDN blocked or offline)');
+  try {
+    const { error } = await sb.from('photobooth_sheets').select('id').limit(1);
+    if (error) {
+      const text = (error.message || '') + ' ' + (error.code || '');
+      if (/42P01|does not exist/i.test(text)) show(false, 'Tables missing: run supabase_photobooth.sql');
+      else if (/401|403|apikey|JWT|invalid/i.test(text)) show(false, 'Key rejected: ' + error.message);
+      else show(false, 'Supabase error: ' + error.message);
+    } else {
+      show(true, session ? 'Supabase connected' : 'Supabase connected. Sign in to save');
+    }
+  } catch (err) {
+    show(false, 'Cannot reach Supabase: ' + (err.message || err));
+  }
+}
+
+if (sb) {
+  sb.auth.onAuthStateChange((_event, s) => {
+    session = s;
+    updateAuthUI();
+    loadRemote();
+    checkConnection();
+  });
+} else {
+  checkConnection();
+}
 
 render();
 </script>
