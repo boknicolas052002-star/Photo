@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yuval Trucking - Photobooth</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Mountains+of+Christmas:wght@700&family=Poppins:wght@400;600&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
 @page { size: 14in 8.5in landscape; margin: 0; }
 * { box-sizing: border-box; }
@@ -170,6 +170,42 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 .mem-btns button.danger { background: #b00020; border-color: #b00020; color: #fff; }
+.sheet.mode-poster { display: block; position: relative; width: calc(8.5in * 1.49107); height: 8.5in; background-size: 100% 100%; background-repeat: no-repeat; overflow: hidden; }
+.pframe { position: absolute; }
+.t-poster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; aspect-ratio: 1.49107; }
+.t-poster .tcell { display: flex; min-height: 0; }
+.t-poster .tcell:last-child { grid-column: 1 / span 2; }
+.t-poster .tphoto { flex: 1; min-height: 0; background-color: #d9d6cf; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.sheet.mode-poster { display:block; position:relative; width:816px; height:528px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+.sheet.mode-poster .pframe { position:absolute; border:8px solid transparent; border-radius:18px; background:linear-gradient(#123524,#123524) padding-box, repeating-linear-gradient(135deg,#d62f2f 0 10px,#fff 10px 20px) border-box; box-shadow:0 0 0 2px #f2c14e,0 5px 12px rgba(0,0,0,.5); }
+.sheet.mode-poster .pframe .clip { border-radius:10px; }
+.sheet.mode-poster .pframe .pic { border-radius:10px; background-color:#123524; color:#9fbfaa; }
+.xinfo { position:absolute; left:0; top:0; width:44%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0 12px 0 20px; text-align:center; color:#f6e7b4; font-family:Poppins,Arial,sans-serif; z-index:2; }
+.xban { display:inline-block; background:linear-gradient(#d83a2d,#a21d16); color:#fff; border:2px solid #f2c14e; border-radius:6px; padding:5px 14px; font-family:Cinzel,Georgia,serif; font-weight:700; font-size:16px; letter-spacing:.06em; box-shadow:0 3px 0 #6e120d; }
+.xsub { margin:4px 0 0; font-size:11px; letter-spacing:.2em; }
+.xcomp { margin:4px 0 0; font-family:Cinzel,Georgia,serif; font-size:14px; letter-spacing:.12em; font-weight:600; }
+.xdept { margin:2px 0; font-family:Cinzel,Georgia,serif; font-size:14px; font-weight:600; letter-spacing:.08em; min-height:20px; }
+.xh1, .xh2 { margin:0; font-family:'Mountains of Christmas',cursive; color:#f2c14e; text-shadow:0 3px 0 #7a1212; font-weight:700; line-height:.95; }
+.xh1 { font-size:56px; }
+.xh2 { font-size:44px; }
+.xyr { margin:2px 0 0; font-family:Cinzel,Georgia,serif; font-size:22px; font-weight:700; letter-spacing:.1em; }
+.xdate { margin:2px 0; font-size:15px; min-height:18px; }
+.xplaque { margin-top:6px; padding:4px 18px; border:2px solid #c9a54a; border-radius:8px; background:#0b2418; }
+.xplaque span { font-family:Cinzel,Georgia,serif; font-size:17px; font-weight:700; letter-spacing:.2em; color:#c9a54a; }
+.xaddr { margin:8px 0 0; font-size:8px; letter-spacing:.05em; color:#c9d8c2; }
+.xinfo [data-xkey] { outline:none; border-radius:3px; cursor:text; }
+.xinfo [data-xkey]:hover, .xinfo [data-xkey]:focus { outline:1px dashed #f2c14e; outline-offset:3px; }
+#xmasPrint { display:none; }
+@media print {
+  @page xmasPage { size: 8.5in 11in; margin: 0; }
+  body.print-xmas { background:#fff; padding-bottom:0; }
+  body.print-xmas > *:not(#xmasPrint) { display:none !important; }
+  body.print-xmas #xmasPrint { display:block !important; page: xmasPage; width:8.5in; height:11in; overflow:hidden; }
+  body.print-xmas #xmasPrint .sheet.mode-poster { width:8.5in; height:5.5in; }
+  body.print-xmas #xmasPrint .sheet { margin:0 !important; box-shadow:none !important; }
+}
+.xbg { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+.sheet.mode-poster, .sheet.mode-poster * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .navauth #authWho { color: #fff; background: #2e7d32; padding: 6px 10px; border-radius: 3px; font-weight: 700; }
 .navauth button.ghost { color: #fff; border-color: #fff; }
 .conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
@@ -214,6 +250,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
     <select id="layoutSelect">
       <option value="instax">Instax Square Cards (8)</option>
       <option value="strips">3 Strips (12 photos)</option>
+      <option value="poster">Christmas Party (3 photos)</option>
     </select>
   </label>
   <label>Theme
@@ -297,6 +334,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
       <option value="all">All layouts</option>
       <option value="instax">Instax Cards</option>
       <option value="strips">3 Strips</option>
+      <option value="poster">Christmas Party</option>
     </select>
     <select id="hTheme" aria-label="Theme">
       <option value="all">All themes</option>
@@ -336,6 +374,8 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
     </div>
   </div>
 </div>
+
+<div id="xmasPrint"></div>
 
 <div class="toast" id="toast"></div>
 
@@ -390,8 +430,9 @@ let drag = null;
 
 /* ---------- Helpers ---------- */
 function layout() { return $('layoutSelect').value; }
-function activeSlots() { return Array.from({ length: layout() === 'strips' ? SLOTS : CARDS }, (_, i) => i); }
+function activeSlots() { const n = layout() === 'strips' ? SLOTS : layout() === 'poster' ? 3 : CARDS; return Array.from({ length: n }, (_, i) => i); }
 function slotName(s) {
+  if (layout() === 'poster') return ['Top left', 'Top right', 'Bottom wide'][s] + ' photo';
   return layout() === 'strips' ? `Strip ${Math.floor(s / PER_STRIP) + 1}, Photo ${(s % PER_STRIP) + 1}` : `Card ${s + 1}`;
 }
 function toast(msg, type) {
@@ -423,12 +464,24 @@ function picHTML(slot) { return `<div class="pic" data-slot="${slot}">PHOTO ${sl
 
 function render() {
   const mode = layout();
-  sheet.className = 'sheet ' + (mode === 'strips' ? 'mode-strips' : 'mode-instax');
+  sheet.className = 'sheet ' + modeClass(mode);
+  sheet.style.backgroundImage = mode === 'poster' ? POSTER_BG : '';
   sheet.innerHTML = '';
   applyThemeVars();
   const t = currentTheme();
   const bandStyle = t.band ? `background:${t.band};display:block` : 'display:none';
-  if (mode === 'strips') {
+  if (mode === 'poster') {
+    sheet.appendChild(buildXbg());
+    POSTER_FRAMES.forEach((f, slot) => {
+      const wrap = makeEl('div', 'pframe');
+      placeFrame(wrap, f);
+      const clip = makeEl('div', 'clip');
+      clip.innerHTML = picHTML(slot);
+      wrap.appendChild(clip);
+      sheet.appendChild(wrap);
+    });
+    sheet.appendChild(buildXinfo(true));
+  } else if (mode === 'strips') {
     for (let c = 0; c < STRIPS; c++) {
       const s = document.createElement('div');
       s.className = 'strip';
@@ -696,16 +749,18 @@ sheet.addEventListener('dblclick', e => {
 
 /* ---------- Captions: one per card, typed right on the card ---------- */
 sheet.addEventListener('input', e => {
+  const xk = e.target.closest && e.target.closest('[data-xkey]');
+  if (xk) { xmasText[xk.dataset.xkey] = xk.textContent; return; }
   const cap = e.target.closest('.cap');
   if (!cap) return;
   captions[+cap.dataset.cap] = cap.textContent;
   updateStatus();
 });
 sheet.addEventListener('keydown', e => {
-  if (e.target.closest('.cap') && e.key === 'Enter') e.preventDefault();
+  if (e.target.closest('.cap,[data-xkey]') && e.key === 'Enter') e.preventDefault();
 });
 sheet.addEventListener('paste', e => {
-  if (!e.target.closest('.cap')) return;
+  if (!e.target.closest('.cap,[data-xkey]')) return;
   e.preventDefault();
   const text = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s+/g, ' ');
   document.execCommand('insertText', false, text);
@@ -748,6 +803,7 @@ $('printBtn').addEventListener('click', () => {
   const missing = activeSlots().filter(s => !photos[s]).length;
   if (missing && !confirm(`${missing} photo slot(s) are still empty. Print anyway?`)) return;
   select(null);
+  if (layout() === 'poster') return printXmas();
   window.print();
 });
 
@@ -783,7 +839,7 @@ function updateNav() { $('navHistory').textContent = `History (${memories.filter
 function snapshot() {
   return {
     layout: layout(), theme: $('themeSelect').value, filter: $('filterSelect').value, bg: $('bgColor').value,
-    captions: [...captions], photos: { ...photos }, proc: { ...proc }, zoom: { ...zoom },
+    captions: [...captions], xmas: { ...xmasText }, photos: { ...photos }, proc: { ...proc }, zoom: { ...zoom },
     pos: JSON.parse(JSON.stringify(pos)), removeOn: { ...removeOn }, cardBg: { ...cardBg }, tolv: { ...tolv }
   };
 }
@@ -802,6 +858,7 @@ function restore(st) {
     cardBg[s] = st.cardBg[s] || '#ffffff';
     tolv[s] = st.tolv[s] ?? 40;
   }
+  xmasText = { ...XMAS_DEFAULTS, ...(st.xmas || {}) };
   selected = null;
   render();
   for (let s = 0; s < SLOTS; s++) if (removeOn[s] && photos[s] && !proc[s]) processSlot(s);
@@ -844,7 +901,8 @@ async function saveMemory() {
     }
     const { error: sheetErr } = await sb.from('photobooth_sheets').insert({
       id: sheetId, user_id: uid, title, note: '', layout: layoutNow,
-      theme: $('themeSelect').value, filter: $('filterSelect').value, background_color: $('bgColor').value
+      theme: $('themeSelect').value, filter: $('filterSelect').value, background_color: $('bgColor').value,
+      xmas_text: { ...xmasText }
     });
     if (sheetErr) throw sheetErr;
     if (slotRows.length) {
@@ -871,12 +929,14 @@ $('saveMem').addEventListener('click', saveMemory);
 
 function thumbFor(st) {
   const isStrips = st.layout === 'strips';
+  const isPoster = st.layout === 'poster';
   const t = THEMES[st.theme] || THEMES.classic;
-  const thumb = makeEl('div', 'thumb ' + (isStrips ? 't-strips' : 't-cards'));
+  const thumb = makeEl('div', 'thumb ' + (isStrips ? 't-strips' : isPoster ? 't-poster' : 't-cards'));
   thumb.style.backgroundColor = st.bg;
   thumb.style.backgroundImage = t.pattern;
   thumb.style.backgroundSize = t.size;
-  const n = isStrips ? SLOTS : CARDS;
+  if (isPoster) { thumb.style.backgroundImage = POSTER_BG; thumb.style.backgroundSize = '100% 100%'; }
+  const n = isStrips ? SLOTS : isPoster ? 3 : CARDS;
   for (let s = 0; s < n; s++) {
     const cell = makeEl('div', 'tcell');
     const ph = makeEl('div', 'tphoto');
@@ -884,7 +944,7 @@ function thumbFor(st) {
     if (url) ph.style.backgroundImage = `url("${url}")`;
     ph.style.backgroundColor = st.cardBg[s] || '#ffffff';
     cell.appendChild(ph);
-    if (!isStrips) {
+    if (!isStrips && !isPoster) {
       cell.style.background = t.card;
       cell.appendChild(makeEl('div', 'tcap', st.captions[s] || ''));
     }
@@ -901,7 +961,7 @@ function memCard(m) {
   title.value = m.title;
   title.addEventListener('input', () => { m.title = title.value; queueUpdate(m, { title: m.title }); });
   const info = makeEl('div', 'mem-sub',
-    `${fmtDate(m.createdAt)} · ${m.state.layout === 'strips' ? '3 Strips' : 'Instax Cards'} · ${THEME_NAMES[m.state.theme] || m.state.theme} · ${countPhotos(m.state)} photos`);
+    `${fmtDate(m.createdAt)} · ${layoutName(m.state.layout)} · ${THEME_NAMES[m.state.theme] || m.state.theme} · ${countPhotos(m.state)} photos`);
   const btns = makeEl('div', 'mem-btns');
   const open = makeEl('button', '', 'Open in editor');
   open.addEventListener('click', () => { restore(m.state); toast(`Opened "${m.title}"`); });
@@ -1090,6 +1150,7 @@ function defaultState() {
 function rowToMemory(r, urlMap) {
   const st = defaultState();
   st.layout = r.layout; st.theme = r.theme; st.filter = r.filter; st.bg = r.background_color;
+  st.xmas = r.xmas_text || {};
   (r.photobooth_captions || []).forEach(c => { st.captions[c.card_index] = c.caption; });
   (r.photobooth_slots || []).forEach(sl => {
     const s = sl.slot_index;
@@ -1187,7 +1248,7 @@ function clickableThumb(m) {
 
 function buildPreview(st) {
   const t = THEMES[st.theme] || THEMES.classic;
-  const sheetEl = makeEl('div', 'sheet ' + (st.layout === 'strips' ? 'mode-strips' : 'mode-instax'));
+  const sheetEl = makeEl('div', 'sheet ' + modeClass(st.layout));
   sheetEl.style.setProperty('--paper', t.paper);
   sheetEl.style.setProperty('--card', t.card);
   sheetEl.style.setProperty('--ink', t.ink);
@@ -1205,7 +1266,20 @@ function buildPreview(st) {
     p.style.filter = FILTERS[st.filter] || '';
     return p;
   };
-  if (st.layout === 'strips') {
+  if (st.layout === 'poster') {
+    sheetEl.style.backgroundImage = POSTER_BG;
+    sheetEl.appendChild(buildXbg());
+    POSTER_FRAMES.forEach((f, slot) => {
+      const wrap = makeEl('div', 'pframe');
+      placeFrame(wrap, f);
+      const clip = makeEl('div', 'clip');
+      clip.style.background = st.cardBg[slot];
+      clip.appendChild(picFor(slot));
+      wrap.appendChild(clip);
+      sheetEl.appendChild(wrap);
+    });
+    sheetEl.appendChild(buildXinfo(false, st.xmas));
+  } else if (st.layout === 'strips') {
     for (let c = 0; c < STRIPS; c++) {
       const strip = makeEl('div', 'strip');
       strip.innerHTML = `<div class="band" style="${bandStyle}"></div>
@@ -1246,10 +1320,10 @@ let previewMem = null;
 function openPreview(m) {
   previewMem = m;
   $('pvTitle').textContent = m.title;
-  $('pvSub').textContent = `${fmtDate(m.createdAt)} · ${m.state.layout === 'strips' ? '3 Strips' : 'Instax Cards'} · ${THEME_NAMES[m.state.theme] || m.state.theme}`;
+  $('pvSub').textContent = `${fmtDate(m.createdAt)} · ${layoutName(m.state.layout)} · ${THEME_NAMES[m.state.theme] || m.state.theme}`;
   const stage = $('pvStage');
   stage.innerHTML = '';
-  const dims = m.state.layout === 'strips' ? { w: 835.2, h: 816 } : { w: 1344, h: 816 };
+  const dims = sheetDims(m.state.layout);
   const wrap = makeEl('div', 'pv-wrap');
   const sheetEl = buildPreview(m.state);
   wrap.appendChild(sheetEl);
@@ -1297,6 +1371,197 @@ async function deleteForever(m) {
   renderHistory();
   updateNav();
   toast('Deleted permanently.', 'success');
+}
+
+/* ---------- Christmas poster layout ---------- */
+const POSTER_ASPECT = 501 / 336;
+const POSTER_BG = 'radial-gradient(circle at 15% 25%,#1f5a3a 0,transparent 38%),radial-gradient(circle at 85% 40%,#184a31 0,transparent 42%),#0b2418';
+// Photo positions as % of the poster (left, top, width, height). Slots 0 to 2.
+const POSTER_FRAMES = [
+  { x: 44, y: 9,  w: 25, h: 42 },   // top left
+  { x: 71, y: 9,  w: 25, h: 42 },   // top right
+  { x: 44, y: 55, w: 52, h: 36 }    // bottom wide
+];
+function placeFrame(el, f) {
+  el.style.left = f.x + '%'; el.style.top = f.y + '%';
+  el.style.width = f.w + '%'; el.style.height = f.h + '%';
+}
+function modeClass(l) { return { strips: 'mode-strips', poster: 'mode-poster' }[l] || 'mode-instax'; }
+function layoutName(l) { return { strips: '3 Strips', poster: 'Christmas Party', instax: 'Instax Cards' }[l] || 'Instax Cards'; }
+function sheetDims(l) {
+  if (l === 'strips') return { w: 835.2, h: 816 };
+  if (l === 'poster') return { w: 816, h: 528 };
+  return { w: 1344, h: 816 };
+}
+
+/* ---------- Christmas Party layout: editable text panel + two copies per print ---------- */
+const XMAS_DEFAULTS = { dept: 'Department name', date: 'December 13, 2026', plaque: 'ALMAS' };
+let xmasText = { ...XMAS_DEFAULTS };
+function buildXinfo(editable, vals) {
+  const v = { ...XMAS_DEFAULTS, ...(vals || xmasText) };
+  const box = makeEl('div', 'xinfo');
+  box.innerHTML = '<span class="xban">MERRY CHRISTMAS</span>' +
+    '<p class="xsub">&amp; HAPPY NEW YEAR</p>' +
+    '<p class="xcomp">Yuval Trucking</p>' +
+    '<p class="xdept"></p>' +
+    '<h1 class="xh1">Christmas</h1>' +
+    '<h2 class="xh2">Party</h2>' +
+    '<p class="xyr">2026</p>' +
+    '<p class="xdate"></p>' +
+    '<div class="xplaque"><span></span></div>' +
+    '<p class="xaddr">PUROK 6, BARANGAY TALIPAPA, CABANATUAN CITY</p>';
+  [['dept', '.xdept'], ['date', '.xdate'], ['plaque', '.xplaque span']].forEach(([k, sel]) => {
+    const el = box.querySelector(sel);
+    el.textContent = v[k];
+    if (editable) { el.contentEditable = 'true'; el.spellcheck = false; el.dataset.xkey = k; }
+  });
+  return box;
+}
+// Christmas Party print: two copies, each half of a letter page (8.5 x 5.5 in), stacked on one letter sheet.
+// Built in beforeprint so it also works when the browser's own Ctrl+P is used.
+function buildXmasPrint() {
+  if (layout() !== 'poster' || document.body.classList.contains('print-xmas')) return;
+  const host = $('xmasPrint');
+  host.innerHTML = '';
+  for (let i = 0; i < 2; i++) {
+    const c = sheet.cloneNode(true);
+    c.removeAttribute('id');
+    c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable'));
+    c.querySelectorAll('.is-selected,.drop-hover').forEach(e => e.classList.remove('is-selected', 'drop-hover'));
+    host.appendChild(c);
+  }
+  document.body.classList.add('print-xmas');
+}
+function printXmas() {
+  buildXmasPrint();
+  window.print();
+}
+window.addEventListener('beforeprint', buildXmasPrint);
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('print-xmas');
+  $('xmasPrint').innerHTML = '';
+});
+
+/* ---------- Christmas Party background artwork (SVG, drawn in code) ---------- */
+function star(x, y, r) {
+  return `<path d="M${x} ${(y - r).toFixed(1)} L${(x + r * 0.3).toFixed(1)} ${(y - r * 0.3).toFixed(1)} L${(x + r).toFixed(1)} ${y.toFixed(1)} L${(x + r * 0.3).toFixed(1)} ${(y + r * 0.3).toFixed(1)} L${x} ${(y + r).toFixed(1)} L${(x - r * 0.3).toFixed(1)} ${(y + r * 0.3).toFixed(1)} L${(x - r).toFixed(1)} ${y.toFixed(1)} L${(x - r * 0.3).toFixed(1)} ${(y - r * 0.3).toFixed(1)}Z" fill="#f2c14e"/>`;
+}
+function flake(x, y, r, op) {
+  let p = '';
+  for (let a = 0; a < 6; a++) {
+    const ang = a * Math.PI / 3;
+    p += `M${x} ${y}L${(x + Math.cos(ang) * r).toFixed(1)} ${(y + Math.sin(ang) * r).toFixed(1)}`;
+    const bx = x + Math.cos(ang) * r * 0.6, by = y + Math.sin(ang) * r * 0.6;
+    [-0.6, 0.6].forEach(d => {
+      const a2 = ang + d;
+      p += `M${bx.toFixed(1)} ${by.toFixed(1)}L${(bx + Math.cos(a2) * r * 0.3).toFixed(1)} ${(by + Math.sin(a2) * r * 0.3).toFixed(1)}`;
+    });
+  }
+  return `<path d="${p}" stroke="#fff" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="${op}"/>`;
+}
+
+function buildXbg() {
+  const defs = '<defs>' +
+    '<linearGradient id="xbgG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f6b3f"/><stop offset="1" stop-color="#0b2e1b"/></linearGradient>' +
+    '<radialGradient id="xbgV" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>' +
+    '<radialGradient id="xbgB" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".6" stop-color="#f2c14e"/><stop offset="1" stop-color="#9a6c12"/></radialGradient>' +
+    '<radialGradient id="xbgR" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ff8a80"/><stop offset=".5" stop-color="#d62f2f"/><stop offset="1" stop-color="#6e1010"/></radialGradient>' +
+    '</defs>';
+  let o = '<rect width="816" height="528" fill="url(#xbgG)"/><rect width="816" height="528" fill="url(#xbgV)"/>';
+
+  // snowflakes (dots)
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 137) % 816, y = (i * 89) % 528;
+    o += `<circle cx="${x}" cy="${y}" r="${((i % 3) * 0.6 + 0.8).toFixed(1)}" fill="#fff" opacity="${(0.15 + (i % 4) * 0.08).toFixed(2)}"/>`;
+  }
+
+  // garland: four sagging segments across the top
+  for (let s = 0; s < 4; s++) {
+    const x0 = s * 204;
+    o += `<path d="M${x0} 14 Q${x0 + 102} 40 ${x0 + 204} 14" fill="none" stroke="#0e4a26" stroke-width="11" stroke-linecap="round"/>`;
+    o += `<path d="M${x0} 14 Q${x0 + 102} 40 ${x0 + 204} 14" fill="none" stroke="#3fa063" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>`;
+  }
+  // ornaments that sit on the garland (same curve)
+  const cols = ['url(#xbgR)', 'url(#xbgB)', '#ffffff', '#4fc3f7'];
+  let k = 0;
+  for (let x = 25; x < 816; x += 51) {
+    const seg = Math.floor(x / 204), t = (x - seg * 204) / 204;
+    const y = 14 + 52 * t * (1 - t);
+    o += `<circle cx="${x}" cy="${y.toFixed(1)}" r="5.5" fill="${cols[k++ % cols.length]}" stroke="#fff" stroke-width=".6"/>`;
+  }
+
+  // gold stars
+  const star = (x, y, r) => `<path d="M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3}Z" fill="#f2c14e"/>`;
+  [[30, 120, 10], [420, 95, 7], [780, 150, 10], [600, 250, 7], [25, 300, 7], [790, 330, 10], [380, 460, 7], [300, 225, 9]]
+    .forEach(([x, y, r]) => { o += star(x, y, r); });
+
+  // gift boxes, bottom right
+  [[640, 488, 40, 30, '#d62f2f'], [690, 496, 30, 22, '#f2c14e'], [730, 482, 44, 36, '#1f8a54']]
+    .forEach(([x, y, w, h, c]) => {
+      o += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#fff" stroke-width="1" opacity=".95"/>`;
+      o += `<rect x="${x + w / 2 - 2}" y="${y}" width="4" height="${h}" fill="#fff" opacity=".8"/>`;
+    });
+
+  // string of lights down both sides
+  [[10, '#ff5a52'], [806, '#ff5a52']].forEach(([x]) => {
+    o += `<line x1="${x}" y1="60" x2="${x}" y2="470" stroke="#0a2a1a" stroke-width="1.5"/>`;
+    for (let y = 70, i = 0; y < 470; y += 26, i++) {
+      const c = ['#ff5a52', '#f2c14e', '#4fc3f7', '#7cfc9a'][i % 4];
+      o += `<circle cx="${x}" cy="${y}" r="3.5" fill="${c}"/><circle cx="${x}" cy="${y}" r="7" fill="${c}" opacity=".22"/>`;
+    }
+  });
+
+  // Christmas tree: three layered tiers, trunk, star and ornaments
+  const tree = (x, base, h) => {
+    const top = base - h, w = h * 0.7;
+    let g = `<rect x="${(x - h * 0.05).toFixed(1)}" y="${(base - h * 0.04).toFixed(1)}" width="${(h * 0.1).toFixed(1)}" height="${(h * 0.12).toFixed(1)}" fill="#5a3a1a"/>`;
+    for (let i = 0; i < 3; i++) {
+      const ay = top + i * h * 0.24, by = ay + h * 0.5, hw = (w / 2) * (0.45 + i * 0.3);
+      g += `<path d="M${x} ${ay.toFixed(1)} L${(x + hw).toFixed(1)} ${by.toFixed(1)} L${(x - hw).toFixed(1)} ${by.toFixed(1)}Z" fill="#1f7a46" stroke="#0e4a26" stroke-width="1"/>`;
+    }
+    // ornaments and tiny lights on the tree
+    [[-0.3, 0.25, '#d62f2f'], [0.25, 0.4, '#f2c14e'], [-0.2, 0.62, '#ffffff'], [0.3, 0.7, '#d62f2f'], [0, 0.45, '#4fc3f7'], [-0.35, 0.88, '#f2c14e'], [0.2, 0.9, '#ff5a52']]
+      .forEach(([dx, fy, c]) => { g += `<circle cx="${(x + dx * w / 2).toFixed(1)}" cy="${(top + fy * h).toFixed(1)}" r="${(h * 0.035).toFixed(1)}" fill="${c}"/>`; });
+    g += star(x, top - 2, h * 0.08);
+    return g;
+  };
+  o += tree(30, 250, 100);
+  o += tree(30, 420, 90);
+  o += tree(806, 400, 84);
+
+  // snow mound along the bottom
+  o += '<path d="M0 522 Q200 512 408 520 T816 516 V528 H0Z" fill="#ffffff" opacity=".9"/>';
+
+  // gift boxes along the bottom
+  [[222, 500, 26, 28, '#d62f2f'], [580, 498, 28, 30, '#f2c14e'], [612, 506, 22, 22, '#4fc3f7']]
+    .forEach(([x, y, w, h, c]) => {
+      o += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#fff" stroke-width="1" opacity=".95"/>`;
+      o += `<rect x="${x + w / 2 - 2}" y="${y}" width="4" height="${h}" fill="#fff" opacity=".8"/>`;
+    });
+
+  // snowflakes (six-arm)
+  [[60, 70, 10], [200, 60, 8], [330, 40, 9], [250, 470, 8], [100, 455, 7], [720, 470, 6]]
+    .forEach(([x, y, r]) => { o += flake(x, y, r, 0.9); });
+
+  // delivery truck, bottom left
+  o += `<g transform="translate(24 462)">
+    <rect x="0" y="0" width="150" height="38" rx="4" fill="#f2c14e" stroke="#8a5f10" stroke-width="1.5"/>
+    <rect x="0" y="30" width="150" height="8" fill="#d62f2f"/>
+    <text x="75" y="20" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-weight="700" font-size="11" fill="#7a1212">YUVAL TRUCKING</text>
+    <path d="M154 10 L186 10 L200 24 L200 38 L154 38Z" fill="#d62f2f" stroke="#6e1010" stroke-width="1.2"/>
+    <path d="M160 14 L184 14 L192 24 L160 24Z" fill="#cdeeff"/>
+    <circle cx="28" cy="40" r="8" fill="#111"/><circle cx="28" cy="40" r="3" fill="#bbb"/>
+    <circle cx="120" cy="40" r="8" fill="#111"/><circle cx="120" cy="40" r="3" fill="#bbb"/>
+    <circle cx="176" cy="40" r="8" fill="#111"/><circle cx="176" cy="40" r="3" fill="#bbb"/>
+  </g>`;
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 816 528');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'xbg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = defs + o;
+  return svg;
 }
 
 updateAuthUI();
