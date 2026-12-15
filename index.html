@@ -206,6 +206,18 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 }
 .xbg { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .sheet.mode-poster, .sheet.mode-poster * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+/* ---------- Big Photo layout: one photo, 3 copies, legal portrait 8.5 x 14 in ---------- */
+@page bigPage { size: 8.5in 14in; margin: 0; }
+.sheet.mode-big { display: flex; flex-direction: column; gap: .2in; width: 8.5in; height: 14in; padding: .3in; overflow: hidden; page: bigPage; }
+.big-cell { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; outline: 1px dashed #9a958b; outline-offset: .08in; }
+.big-photo { position: relative; flex: 1; min-height: 0; }
+.big-cap { flex: 0 0 .42in; display: flex; align-items: center; justify-content: center; font-family: 'Special Elite', 'Courier New', Courier, monospace; font-size: 18px; color: #1a1a1a; text-align: center; padding: 0 8px; overflow: hidden; white-space: nowrap; outline: none; cursor: text; }
+.big-cap:empty::before { content: 'Type caption'; color: #a8a398; font-style: italic; }
+.big-cap:hover, .big-cap:focus { outline: 1px dashed #9a958b; outline-offset: 2px; }
+.big-cell .clip { background: #d9d6cf; }
+.t-big { display: flex; flex-direction: column; gap: 6px; height: 240px; }
+.t-big .tcell { flex: 1; min-height: 0; display: flex; }
+.t-big .tphoto { flex: 1; min-height: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
 .navauth #authWho { color: #fff; background: #2e7d32; padding: 6px 10px; border-radius: 3px; font-weight: 700; }
 .navauth button.ghost { color: #fff; border-color: #fff; }
 .conn { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 3px; background: #444; color: #fff; align-self: center; }
@@ -251,6 +263,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
       <option value="instax">Instax Square Cards (8)</option>
       <option value="strips">3 Strips (12 photos)</option>
       <option value="poster">Christmas Party (3 photos)</option>
+      <option value="big">Big Photo, 3 Copies (Legal Portrait)</option>
     </select>
   </label>
   <label>Theme
@@ -335,6 +348,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
       <option value="instax">Instax Cards</option>
       <option value="strips">3 Strips</option>
       <option value="poster">Christmas Party</option>
+      <option value="big">Big Photo x3</option>
     </select>
     <select id="hTheme" aria-label="Theme">
       <option value="all">All themes</option>
@@ -430,8 +444,9 @@ let drag = null;
 
 /* ---------- Helpers ---------- */
 function layout() { return $('layoutSelect').value; }
-function activeSlots() { const n = layout() === 'strips' ? SLOTS : layout() === 'poster' ? 3 : CARDS; return Array.from({ length: n }, (_, i) => i); }
+function activeSlots() { const n = layout() === 'strips' ? SLOTS : layout() === 'poster' ? 3 : layout() === 'big' ? 1 : CARDS; return Array.from({ length: n }, (_, i) => i); }
 function slotName(s) {
+  if (layout() === 'big') return 'Main photo';
   if (layout() === 'poster') return ['Top left', 'Top right', 'Bottom wide'][s] + ' photo';
   return layout() === 'strips' ? `Strip ${Math.floor(s / PER_STRIP) + 1}, Photo ${(s % PER_STRIP) + 1}` : `Card ${s + 1}`;
 }
@@ -492,6 +507,14 @@ function render() {
         <div class="photos">${frames}</div>
         <div class="foot"><span>${t.foot}</span><span>No. 03</span></div>`;
       sheet.appendChild(s);
+    }
+  } else if (mode === 'big') {
+    for (let i = 0; i < 3; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'big-cell';
+      cell.innerHTML = `<div class="big-photo"><div class="clip">${picHTML(0)}</div></div><div class="big-cap" contenteditable="true" spellcheck="false" data-xkey="bigcap"></div>`;
+      cell.querySelector('.big-cap').textContent = xmasText.bigcap;
+      sheet.appendChild(cell);
     }
   } else {
     for (let c = 0; c < CARDS; c++) {
@@ -750,7 +773,11 @@ sheet.addEventListener('dblclick', e => {
 /* ---------- Captions: one per card, typed right on the card ---------- */
 sheet.addEventListener('input', e => {
   const xk = e.target.closest && e.target.closest('[data-xkey]');
-  if (xk) { xmasText[xk.dataset.xkey] = xk.textContent; return; }
+  if (xk) {
+    xmasText[xk.dataset.xkey] = xk.textContent;
+    document.querySelectorAll(`[data-xkey="${xk.dataset.xkey}"]`).forEach(o => { if (o !== xk && o.textContent !== xk.textContent) o.textContent = xk.textContent; });
+    return;
+  }
   const cap = e.target.closest('.cap');
   if (!cap) return;
   captions[+cap.dataset.cap] = cap.textContent;
@@ -930,21 +957,23 @@ $('saveMem').addEventListener('click', saveMemory);
 function thumbFor(st) {
   const isStrips = st.layout === 'strips';
   const isPoster = st.layout === 'poster';
+  const isBig = st.layout === 'big';
   const t = THEMES[st.theme] || THEMES.classic;
-  const thumb = makeEl('div', 'thumb ' + (isStrips ? 't-strips' : isPoster ? 't-poster' : 't-cards'));
+  const thumb = makeEl('div', 'thumb ' + (isStrips ? 't-strips' : isPoster ? 't-poster' : isBig ? 't-big' : 't-cards'));
   thumb.style.backgroundColor = st.bg;
   thumb.style.backgroundImage = t.pattern;
   thumb.style.backgroundSize = t.size;
   if (isPoster) { thumb.style.backgroundImage = POSTER_BG; thumb.style.backgroundSize = '100% 100%'; }
-  const n = isStrips ? SLOTS : isPoster ? 3 : CARDS;
-  for (let s = 0; s < n; s++) {
+  const n = isStrips ? SLOTS : isPoster ? 3 : isBig ? 3 : CARDS;
+  for (let k = 0; k < n; k++) {
+    const s = isBig ? 0 : k;
     const cell = makeEl('div', 'tcell');
     const ph = makeEl('div', 'tphoto');
     const url = (st.removeOn[s] && st.proc[s]) ? st.proc[s] : st.photos[s];
     if (url) ph.style.backgroundImage = `url("${url}")`;
     ph.style.backgroundColor = st.cardBg[s] || '#ffffff';
     cell.appendChild(ph);
-    if (!isStrips && !isPoster) {
+    if (!isStrips && !isPoster && !isBig) {
       cell.style.background = t.card;
       cell.appendChild(makeEl('div', 'tcap', st.captions[s] || ''));
     }
@@ -1300,6 +1329,18 @@ function buildPreview(st) {
       strip.appendChild(foot);
       sheetEl.appendChild(strip);
     }
+  } else if (st.layout === 'big') {
+    for (let i = 0; i < 3; i++) {
+      const cell = makeEl('div', 'big-cell');
+      const photoBox = makeEl('div', 'big-photo');
+      const clip = makeEl('div', 'clip');
+      clip.style.background = st.cardBg[0];
+      clip.appendChild(picFor(0));
+      photoBox.appendChild(clip);
+      cell.appendChild(photoBox);
+      cell.appendChild(makeEl('div', 'big-cap', (st.xmas && st.xmas.bigcap) || XMAS_DEFAULTS.bigcap));
+      sheetEl.appendChild(cell);
+    }
   } else {
     for (let c = 0; c < CARDS; c++) {
       const card = makeEl('div', 'card');
@@ -1386,16 +1427,17 @@ function placeFrame(el, f) {
   el.style.left = f.x + '%'; el.style.top = f.y + '%';
   el.style.width = f.w + '%'; el.style.height = f.h + '%';
 }
-function modeClass(l) { return { strips: 'mode-strips', poster: 'mode-poster' }[l] || 'mode-instax'; }
-function layoutName(l) { return { strips: '3 Strips', poster: 'Christmas Party', instax: 'Instax Cards' }[l] || 'Instax Cards'; }
+function modeClass(l) { return { strips: 'mode-strips', poster: 'mode-poster', big: 'mode-big' }[l] || 'mode-instax'; }
+function layoutName(l) { return { strips: '3 Strips', poster: 'Christmas Party', big: 'Big Photo x3', instax: 'Instax Cards' }[l] || 'Instax Cards'; }
 function sheetDims(l) {
   if (l === 'strips') return { w: 835.2, h: 816 };
   if (l === 'poster') return { w: 816, h: 528 };
+  if (l === 'big') return { w: 816, h: 1344 };
   return { w: 1344, h: 816 };
 }
 
 /* ---------- Christmas Party layout: editable text panel + two copies per print ---------- */
-const XMAS_DEFAULTS = { dept: 'Department name', date: 'December 13, 2026', plaque: 'ALMAS' };
+const XMAS_DEFAULTS = { dept: 'Department name', date: 'December 13, 2026', plaque: 'ALMAS', bigcap: 'Almas Family Christmas Picture' };
 let xmasText = { ...XMAS_DEFAULTS };
 function buildXinfo(editable, vals) {
   const v = { ...XMAS_DEFAULTS, ...(vals || xmasText) };
