@@ -1950,28 +1950,9 @@ function trioFill(target, editable, vals, fillClip) {
   target.appendChild(buildTrioLayer('fg'));
 }
 
-
-function samplePhoto() {
-  const c = document.createElement('canvas'); c.width = 900; c.height = 600;
-  const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 600); g.addColorStop(0, '#e4d6f2'); g.addColorStop(1, '#b8a3d6');
-  x.fillStyle = g; x.fillRect(0, 0, 900, 600);
-  [[300, 300, '#8a5a3a', '#f1d1b0'], [600, 300, '#c08a5a', '#f5dcc0']].forEach(([px, py, hair, skin]) => {
-    x.fillStyle = hair; x.beginPath(); x.ellipse(px, py - 25, 100, 115, 0, 0, Math.PI * 2); x.fill();
-    x.fillStyle = skin; x.beginPath(); x.ellipse(px, py, 78, 92, 0, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#cfe0f5'; x.beginPath(); x.roundRect(px - 70, py + 60, 140, 260, 40); x.fill();
-    x.fillStyle = '#5a3a2a'; x.beginPath(); x.arc(px - 28, py - 5, 7, 0, Math.PI * 2); x.arc(px + 28, py - 5, 7, 0, Math.PI * 2); x.fill();
-    x.strokeStyle = '#c0457a'; x.lineWidth = 5; x.beginPath(); x.arc(px, py + 35, 30, 0.2, Math.PI - 0.2); x.stroke();
-  });
-  return c.toDataURL('image/png');
-}
-
 updateAuthUI();
 $('gate').hidden = true;
 $('layoutSelect').value = 'booth';
-photos[0] = samplePhoto();
-photos[1] = samplePhoto();
-photos[2] = samplePhoto();
 render();
 </script>
 </body>
