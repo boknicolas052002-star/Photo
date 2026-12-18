@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yuval Trucking - Photobooth</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Mountains+of+Christmas:wght@700&family=Poppins:wght@400;600&family=Special+Elite&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Mountains+of+Christmas:wght@700&family=Poppins:wght@400;600&family=Special+Elite&family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
 <style>
 @page { size: 14in 8.5in landscape; margin: 0; }
 * { box-sizing: border-box; }
@@ -195,6 +195,30 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 .xaddr { margin:8px 0 0; font-size:8px; letter-spacing:.05em; color:#c9d8c2; }
 .xinfo [data-xkey] { outline:none; border-radius:3px; cursor:text; }
 .xinfo [data-xkey]:hover, .xinfo [data-xkey]:focus { outline:1px dashed #f2c14e; outline-offset:3px; }
+
+/* ---------- Fairy & Butterfly Birthday layout (14 x 8.5 in landscape: photo card + photo strip) ---------- */
+.sheet.mode-fairy { display:block; position:relative; width:1344px; height:816px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+.sheet.mode-fairy, .sheet.mode-fairy * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.fframe { position:absolute; border:7px solid #f49ab9; border-radius:14px; background:#fff; box-shadow:0 4px 10px rgba(150,50,90,.25); }
+.fframe .clip { border-radius:7px; }
+.fframe .pic { border-radius:7px; background-color:#fbe3ec; color:#b56a8a; }
+.finfo, .fstrip { position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; z-index:2; font-family:'Dancing Script',cursive; }
+.finfo { left:44px; top:96px; width:392px; height:360px; }
+.fstrip { left:1048px; top:40px; width:272px; height:96px; }
+.fname { margin:0; font-size:92px; line-height:1; font-weight:700; color:#e0457b; white-space:nowrap; text-shadow:0 2px 0 #fff; }
+.fline { margin:0; font-size:66px; line-height:1.02; font-weight:700; color:#c65fa0; white-space:nowrap; }
+.fsname { margin:0; font-size:56px; line-height:1; font-weight:700; color:#e0457b; white-space:nowrap; text-shadow:0 2px 0 #fff; }
+.fdate { margin:14px 0 0; font-family:Poppins,Arial,sans-serif; font-size:17px; letter-spacing:.16em; font-weight:600; color:#8e4a7a; }
+.fsdate { margin:4px 0 0; font-family:Poppins,Arial,sans-serif; font-size:12px; letter-spacing:.14em; font-weight:600; color:#8e4a7a; }
+.finfo [data-xkey], .fstrip [data-xkey] { outline:none; border-radius:4px; cursor:text; }
+.finfo [data-xkey]:hover, .finfo [data-xkey]:focus, .fstrip [data-xkey]:hover, .fstrip [data-xkey]:focus { outline:1px dashed #e0457b; outline-offset:4px; }
+.t-fairy { display:grid; grid-template-columns:1fr 1fr .5fr; grid-template-rows:1fr 1fr 1fr; gap:4px; height:220px; }
+.t-fairy .tcell { display:flex; min-height:0; }
+.t-fairy .tcell:nth-child(1) { grid-column:1 / 3; grid-row:1 / 3; }
+.t-fairy .tcell:nth-child(2) { grid-column:1; grid-row:3; }
+.t-fairy .tcell:nth-child(3) { grid-column:2; grid-row:3; }
+.t-fairy .tphoto { flex:1; min-height:0; background-size:cover; background-position:center; background-repeat:no-repeat; }
+@media print { .finfo [data-xkey]:hover, .fstrip [data-xkey]:hover { outline:none !important; } }
 #xmasPrint { display:none; }
 @media print {
   @page xmasPage { size: 8.5in 11in; margin: 0; }
@@ -260,6 +284,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
 <div class="controls">
   <label>Layout
     <select id="layoutSelect">
+      <option value="fairy" selected>Fairy &amp; Butterfly Birthday (6 photos)</option>
       <option value="instax">Instax Square Cards (8)</option>
       <option value="strips">3 Strips (12 photos)</option>
       <option value="poster">Christmas Party (3 photos)</option>
@@ -345,6 +370,7 @@ body { font-family: Arial, Helvetica, sans-serif; background: #e7e4dd; color: #1
     </select>
     <select id="hLayout" aria-label="Layout">
       <option value="all">All layouts</option>
+      <option value="fairy">Fairy Birthday</option>
       <option value="instax">Instax Cards</option>
       <option value="strips">3 Strips</option>
       <option value="poster">Christmas Party</option>
@@ -444,8 +470,9 @@ let drag = null;
 
 /* ---------- Helpers ---------- */
 function layout() { return $('layoutSelect').value; }
-function activeSlots() { const n = layout() === 'strips' ? SLOTS : layout() === 'poster' ? 3 : layout() === 'big' ? 1 : CARDS; return Array.from({ length: n }, (_, i) => i); }
+function activeSlots() { const n = layout() === 'strips' ? SLOTS : layout() === 'fairy' ? 6 : layout() === 'poster' ? 3 : layout() === 'big' ? 1 : CARDS; return Array.from({ length: n }, (_, i) => i); }
 function slotName(s) {
+  if (layout() === 'fairy') return ['Big photo', 'Small photo 1', 'Small photo 2', 'Strip photo 1', 'Strip photo 2', 'Strip photo 3'][s];
   if (layout() === 'big') return 'Main photo';
   if (layout() === 'poster') return ['Top left', 'Top right', 'Bottom wide'][s] + ' photo';
   return layout() === 'strips' ? `Strip ${Math.floor(s / PER_STRIP) + 1}, Photo ${(s % PER_STRIP) + 1}` : `Card ${s + 1}`;
@@ -485,7 +512,9 @@ function render() {
   applyThemeVars();
   const t = currentTheme();
   const bandStyle = t.band ? `background:${t.band};display:block` : 'display:none';
-  if (mode === 'poster') {
+  if (mode === 'fairy') {
+    fairyFill(sheet, true, null, (clip, slot) => { clip.innerHTML = picHTML(slot); });
+  } else if (mode === 'poster') {
     sheet.appendChild(buildXbg());
     POSTER_FRAMES.forEach((f, slot) => {
       const wrap = makeEl('div', 'pframe');
@@ -958,13 +987,15 @@ function thumbFor(st) {
   const isStrips = st.layout === 'strips';
   const isPoster = st.layout === 'poster';
   const isBig = st.layout === 'big';
+  const isFairy = st.layout === 'fairy';
   const t = THEMES[st.theme] || THEMES.classic;
-  const thumb = makeEl('div', 'thumb ' + (isStrips ? 't-strips' : isPoster ? 't-poster' : isBig ? 't-big' : 't-cards'));
+  const thumb = makeEl('div', 'thumb ' + (isFairy ? 't-fairy' : isStrips ? 't-strips' : isPoster ? 't-poster' : isBig ? 't-big' : 't-cards'));
   thumb.style.backgroundColor = st.bg;
   thumb.style.backgroundImage = t.pattern;
   thumb.style.backgroundSize = t.size;
   if (isPoster) { thumb.style.backgroundImage = POSTER_BG; thumb.style.backgroundSize = '100% 100%'; }
-  const n = isStrips ? SLOTS : isPoster ? 3 : isBig ? 3 : CARDS;
+  if (isFairy) { thumb.style.backgroundImage = 'none'; thumb.style.backgroundColor = '#fdeef5'; }
+  const n = isFairy ? 6 : isStrips ? SLOTS : isPoster ? 3 : isBig ? 3 : CARDS;
   for (let k = 0; k < n; k++) {
     const s = isBig ? 0 : k;
     const cell = makeEl('div', 'tcell');
@@ -973,7 +1004,7 @@ function thumbFor(st) {
     if (url) ph.style.backgroundImage = `url("${url}")`;
     ph.style.backgroundColor = st.cardBg[s] || '#ffffff';
     cell.appendChild(ph);
-    if (!isStrips && !isPoster && !isBig) {
+    if (!isStrips && !isPoster && !isBig && !isFairy) {
       cell.style.background = t.card;
       cell.appendChild(makeEl('div', 'tcap', st.captions[s] || ''));
     }
@@ -1295,7 +1326,9 @@ function buildPreview(st) {
     p.style.filter = FILTERS[st.filter] || '';
     return p;
   };
-  if (st.layout === 'poster') {
+  if (st.layout === 'fairy') {
+    fairyFill(sheetEl, false, st.xmas || {}, (clip, slot) => { clip.style.background = st.cardBg[slot]; clip.appendChild(picFor(slot)); });
+  } else if (st.layout === 'poster') {
     sheetEl.style.backgroundImage = POSTER_BG;
     sheetEl.appendChild(buildXbg());
     POSTER_FRAMES.forEach((f, slot) => {
@@ -1427,8 +1460,8 @@ function placeFrame(el, f) {
   el.style.left = f.x + '%'; el.style.top = f.y + '%';
   el.style.width = f.w + '%'; el.style.height = f.h + '%';
 }
-function modeClass(l) { return { strips: 'mode-strips', poster: 'mode-poster', big: 'mode-big' }[l] || 'mode-instax'; }
-function layoutName(l) { return { strips: '3 Strips', poster: 'Christmas Party', big: 'Big Photo x3', instax: 'Instax Cards' }[l] || 'Instax Cards'; }
+function modeClass(l) { return { strips: 'mode-strips', poster: 'mode-poster', big: 'mode-big', fairy: 'mode-fairy' }[l] || 'mode-instax'; }
+function layoutName(l) { return { strips: '3 Strips', poster: 'Christmas Party', big: 'Big Photo x3', fairy: 'Fairy Birthday', instax: 'Instax Cards' }[l] || 'Instax Cards'; }
 function sheetDims(l) {
   if (l === 'strips') return { w: 835.2, h: 816 };
   if (l === 'poster') return { w: 816, h: 528 };
@@ -1437,7 +1470,8 @@ function sheetDims(l) {
 }
 
 /* ---------- Christmas Party layout: editable text panel + two copies per print ---------- */
-const XMAS_DEFAULTS = { dept: 'Department name', date: 'December 13, 2026', plaque: 'ALMAS', bigcap: 'Almas Family Christmas Picture' };
+const XMAS_DEFAULTS = { dept: 'Department name', date: 'December 13, 2026', plaque: 'ALMAS', bigcap: 'Almas Family Christmas Picture',
+  fName: "Isabella's", fLine1: 'Fairy First', fLine2: 'Birthday', fDate: 'December 20, 2026' };
 let xmasText = { ...XMAS_DEFAULTS };
 function buildXinfo(editable, vals) {
   const v = { ...XMAS_DEFAULTS, ...(vals || xmasText) };
@@ -1598,6 +1632,138 @@ function buildXbg() {
   svg.setAttribute('class', 'xbg');
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = defs + o;
+  return svg;
+}
+
+/* ---------- Fairy & Butterfly Birthday layout ---------- */
+// Photo frames in px on a 1344 x 816 sheet (14 x 8.5 in). Slots 0 to 2 are the card, 3 to 5 the strip.
+const FAIRY_FRAMES = [
+  { x: 470,  y: 60,  w: 530, h: 410 },   // slot 0: big photo
+  { x: 470,  y: 500, w: 257, h: 250 },   // slot 1: small photo, left
+  { x: 743,  y: 500, w: 257, h: 250 },   // slot 2: small photo, right
+  { x: 1068, y: 150, w: 232, h: 190 },   // slot 3: strip photo 1
+  { x: 1068, y: 356, w: 232, h: 190 },   // slot 4: strip photo 2
+  { x: 1068, y: 562, w: 232, h: 190 }    // slot 5: strip photo 3
+];
+function placeBox(el, f) {
+  el.style.left = f.x + 'px'; el.style.top = f.y + 'px';
+  el.style.width = f.w + 'px'; el.style.height = f.h + 'px';
+}
+// Fills the text boxes from saved values; editable boxes accept typing (synced by data-xkey in the input handler)
+function fairyFields(host, editable, vals) {
+  const v = { ...XMAS_DEFAULTS, ...(vals || xmasText) };
+  host.querySelectorAll('[data-xkey]').forEach(el => {
+    el.textContent = v[el.dataset.xkey];
+    if (editable) { el.contentEditable = 'true'; el.spellcheck = false; }
+  });
+  return host;
+}
+function buildFairyInfo(editable, vals) {
+  const box = makeEl('div', 'finfo');
+  box.innerHTML = '<p class="fname" data-xkey="fName"></p>' +
+    '<p class="fline" data-xkey="fLine1"></p>' +
+    '<p class="fline" data-xkey="fLine2"></p>' +
+    '<p class="fdate" data-xkey="fDate"></p>';
+  return fairyFields(box, editable, vals);
+}
+function buildFairyStrip(editable, vals) {
+  const box = makeEl('div', 'fstrip');
+  box.innerHTML = '<p class="fsname" data-xkey="fName"></p><p class="fsdate" data-xkey="fDate"></p>';
+  return fairyFields(box, editable, vals);
+}
+// Builds the whole fairy sheet into target. fillClip(clip, slot) decides how each photo cell is filled.
+function fairyFill(target, editable, vals, fillClip) {
+  target.appendChild(buildFairyBg());
+  FAIRY_FRAMES.forEach((f, slot) => {
+    const wrap = makeEl('div', 'fframe');
+    placeBox(wrap, f);
+    const clip = makeEl('div', 'clip');
+    fillClip(clip, slot);
+    wrap.appendChild(clip);
+    target.appendChild(wrap);
+  });
+  target.appendChild(buildFairyInfo(editable, vals));
+  target.appendChild(buildFairyStrip(editable, vals));
+}
+
+/* ---------- Fairy & Butterfly artwork (SVG, drawn in code) ---------- */
+function faSpark(x, y, r) {
+  return `<path d="M${x} ${y - r} L${x + r * 0.25} ${y - r * 0.25} L${x + r} ${y} L${x + r * 0.25} ${y + r * 0.25} L${x} ${y + r} L${x - r * 0.25} ${y + r * 0.25} L${x - r} ${y} L${x - r * 0.25} ${y - r * 0.25}Z" fill="#fff" stroke="#f2a7c4" stroke-width="1"/>`;
+}
+function faFlower(x, y, r, c) {
+  let g = `<g transform="translate(${x} ${y})">`;
+  for (let a = 0; a < 6; a++) {
+    const ang = a * Math.PI / 3;
+    g += `<circle cx="${(Math.cos(ang) * r * 0.55).toFixed(1)}" cy="${(Math.sin(ang) * r * 0.55).toFixed(1)}" r="${(r * 0.5).toFixed(1)}" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+  }
+  return g + `<circle r="${(r * 0.3).toFixed(1)}" fill="#ffd54f"/></g>`;
+}
+function faButterfly(x, y, s, c, rot) {
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+    <ellipse cx="-15" cy="-11" rx="16" ry="13" fill="${c}" stroke="#fff" stroke-width="1.5" transform="rotate(-25 -15 -11)"/>
+    <ellipse cx="15" cy="-11" rx="16" ry="13" fill="${c}" stroke="#fff" stroke-width="1.5" transform="rotate(25 15 -11)"/>
+    <ellipse cx="-12" cy="10" rx="11" ry="9" fill="${c}" opacity=".8" stroke="#fff" stroke-width="1.2"/>
+    <ellipse cx="12" cy="10" rx="11" ry="9" fill="${c}" opacity=".8" stroke="#fff" stroke-width="1.2"/>
+    <circle cx="-15" cy="-11" r="3" fill="#fff" opacity=".85"/><circle cx="15" cy="-11" r="3" fill="#fff" opacity=".85"/>
+    <line x1="0" y1="-14" x2="0" y2="14" stroke="#6b3a5b" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M0 -14 Q-4 -22 -8 -24 M0 -14 Q4 -22 8 -24" stroke="#6b3a5b" stroke-width="1.5" fill="none"/>
+  </g>`;
+}
+function faFairy(x, y, s) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <ellipse cx="-30" cy="-34" rx="30" ry="50" fill="#e4d2ff" opacity=".85" stroke="#b08be0" stroke-width="2" transform="rotate(-22 -30 -34)"/>
+    <ellipse cx="30" cy="-34" rx="30" ry="50" fill="#e4d2ff" opacity=".85" stroke="#b08be0" stroke-width="2" transform="rotate(22 30 -34)"/>
+    <path d="M-14 -36 Q-30 -20 -24 -2" stroke="#ffe0c7" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M14 -36 L40 -60" stroke="#ffe0c7" stroke-width="6" stroke-linecap="round"/>
+    <line x1="40" y1="-60" x2="58" y2="-88" stroke="#f2c14e" stroke-width="3" stroke-linecap="round"/>
+    ${star(58, -94, 9)}
+    <path d="M-16 -42 L16 -42 L44 44 Q0 58 -44 44 Z" fill="#f79ac0" stroke="#d6578f" stroke-width="1.5"/>
+    <circle cx="-30" cy="40" r="3" fill="#fff"/><circle cx="-15" cy="50" r="3" fill="#fff"/><circle cx="0" cy="53" r="3" fill="#fff"/>
+    <circle cx="15" cy="50" r="3" fill="#fff"/><circle cx="30" cy="40" r="3" fill="#fff"/>
+    <ellipse cx="-9" cy="46" rx="6" ry="3" fill="#ffe0c7"/><ellipse cx="9" cy="46" rx="6" ry="3" fill="#ffe0c7"/>
+    <ellipse cx="0" cy="-66" rx="25" ry="24" fill="#8d5a3c"/>
+    <circle cx="0" cy="-62" r="18" fill="#ffe0c7"/>
+    <path d="M-18 -66 Q0 -94 18 -66 Q10 -76 0 -76 Q-10 -76 -18 -66Z" fill="#8d5a3c"/>
+    <circle cx="-6" cy="-62" r="1.8" fill="#4a2c20"/><circle cx="6" cy="-62" r="1.8" fill="#4a2c20"/>
+    <path d="M-5 -53 Q0 -49 5 -53" stroke="#d6578f" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="13" cy="-84" r="5" fill="#ffd1dc" stroke="#f79ac0"/>
+  </g>`;
+}
+function buildFairyBg() {
+  let o = '<rect width="1344" height="816" fill="#fdeef5"/>';
+  // soft dots across the sheet
+  for (let i = 0; i < 70; i++) {
+    o += `<circle cx="${(i * 199) % 1344}" cy="${(i * 113) % 816}" r="${(i % 3) + 1.5}" fill="#f7c5d8" opacity=".55"/>`;
+  }
+  // photo card and photo strip
+  o += '<rect x="24" y="24" width="1000" height="768" rx="28" fill="#fffafd" stroke="#ef8fb3" stroke-width="6"/>';
+  o += '<rect x="40" y="40" width="968" height="736" rx="18" fill="none" stroke="#f9c6d9" stroke-width="2" stroke-dasharray="10 8"/>';
+  o += '<rect x="1048" y="24" width="272" height="768" rx="20" fill="#fffafd" stroke="#ef8fb3" stroke-width="6"/>';
+  o += '<rect x="1060" y="36" width="248" height="744" rx="12" fill="none" stroke="#f9c6d9" stroke-width="2" stroke-dasharray="10 8"/>';
+  // sparkles
+  [[300, 44, 8], [610, 40, 6], [980, 46, 6], [44, 430, 6], [455, 478, 6], [700, 476, 6], [1020, 612, 6],
+   [430, 610, 5], [1040, 300, 7], [1290, 90, 6], [1300, 700, 8], [1018, 160, 5]]
+    .forEach(([x, y, r]) => { o += faSpark(x, y, r); });
+  // flowers
+  o += faFlower(64, 70, 22, '#f7a8c8');
+  o += faFlower(110, 758, 34, '#f48fb1');
+  o += faFlower(218, 748, 24, '#ffd27a');
+  o += faFlower(302, 700, 18, '#c9a7eb');
+  o += faFlower(982, 776, 22, '#f7a8c8');
+  o += faFlower(1184, 780, 14, '#f48fb1');
+  // butterflies
+  o += faButterfly(130, 72, 1, '#f7a8c8', -10);
+  o += faButterfly(400, 62, 0.7, '#b9a2f0', 12);
+  o += faButterfly(396, 578, 0.95, '#b9a2f0', 8);
+  // fairy with a wand, beside the title
+  o += faFairy(170, 600, 1.35);
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 1344 816');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'xbg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = o;
   return svg;
 }
 
